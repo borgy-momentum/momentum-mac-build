@@ -47,16 +47,22 @@ struct TasksView: View {
         return list
     }
 
+    /// Tasks the blocks on screen already speak for.
+    private var shownTasks: [TaskItem] {
+        let spokenFor = representedTaskIds(blocks, tasks: filtered, today: today)
+        return filtered.filter { !spokenFor.contains($0.id) }
+    }
+
     var body: some View {
         SectionHead(title: "Tasks", link: "+ New")
         chips
-        if filtered.isEmpty && blocks.isEmpty {
+        if shownTasks.isEmpty && blocks.isEmpty {
             EmptyBox(title: "Nothing here", subtitle: "Finish something and it will land here.")
         } else {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 26), GridItem(.flexible(), spacing: 26)],
                       alignment: .leading, spacing: 12) {
                 ForEach(blocks) { block in BlockCard(block: block, today: today) }
-                ForEach(filtered) { task in TaskCard(task: task) }
+                ForEach(shownTasks) { task in TaskCard(task: task) }
             }
         }
     }

@@ -83,6 +83,38 @@ func nextOccurrences(_ blocks: [PlanBlock], today: String, keepDone: Bool = fals
     return out.sorted { ($0.day, $0.start_time ?? "") < ($1.day, $1.start_time ?? "") }
 }
 
+/// The same work can exist twice: a block he planned and a task he made with the
+/// same name. One row is enough, so a task a block already speaks for is not
+/// listed again.
+func workKey(_ title: String?) -> String {
+    guard let title else { return "" }
+    return title
+        .lowercased()
+        .split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+        .map(String.init)
+        .filter { !["the", "a", "an"].contains($0) }
+        .joined(separator: " ")
+}
+
+func representedTaskIds(_ blocks: [PlanBlock], tasks: [TaskItem], today: String) -> Set<String> {
+    var ids = Set<String>()
+    var keys = Set<String>()
+    for block in blocks {
+        let phase = blockPhase(block, today: today)
+        if let taskId = block.task_id, phase == .planned || phase == .running || phase == .done {
+            ids.insert(taskId)
+        }
+        if block.task_id == nil, phase == .planned || phase == .running {
+            let key = workKey(block.label)
+            if !key.isEmpty { keys.insert(key) }
+        }
+    }
+    for task in tasks where keys.contains(workKey(task.title)) {
+        ids.insert(task.id)
+    }
+    return ids
+}
+
 /// A block shown where tasks are shown: same card, a plan marker instead of a check.
 struct BlockCard: View {
     @EnvironmentObject private var store: Store

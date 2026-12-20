@@ -69,7 +69,10 @@ struct TodayView: View {
 
         SectionHead(title: "Up next", link: "See all")
         let upBlocks = Array(upcomingBlocks.prefix(6))
-        let upTasks = Array((store.state?.tasks ?? []).filter { $0.state == "todo" }.prefix(max(0, 6 - upBlocks.count)))
+        let spokenFor = representedTaskIds(todayBlocks, tasks: store.state?.tasks ?? [], today: today)
+        let upTasks = Array((store.state?.tasks ?? [])
+            .filter { $0.state == "todo" && !spokenFor.contains($0.id) }
+            .prefix(max(0, 6 - upBlocks.count)))
         if upBlocks.isEmpty && upTasks.isEmpty {
             EmptyBox(title: "Nothing queued", subtitle: "Add the first thing you want to move today.")
         } else {
