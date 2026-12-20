@@ -61,6 +61,14 @@ struct AddTaskView: View {
     @Environment(\.dismiss) private var dismiss
 
     @StateObject private var draft = AddTaskDraft()
+
+    /// The captures open the sheet on a day that still has free gaps; the app
+    /// itself always starts on today.
+    init(initialDay: Date? = nil) {
+        let d = AddTaskDraft()
+        if let initialDay { d.day = initialDay }
+        _draft = StateObject(wrappedValue: d)
+    }
     @State private var errorText: String?
     @State private var busy = false
     @State private var heard = ""

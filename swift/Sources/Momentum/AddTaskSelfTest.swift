@@ -104,10 +104,19 @@ enum AddTaskSelfTest {
         shoot(RootView(initialSection: .tasks).environmentObject(store),
               to: url.appendingPathComponent("add-plus-tasks.png"))
 
+        // A day that still has gaps: tomorrow carries one block, 10:00 to 12:00.
+        let tomorrowKey = Sample.dayFormatter.string(from: tomorrow)
+        let tomorrowSlots = DayPlan.freeSlots(blocks: blocks, day: tomorrowKey, today: today, nowMinutes: nowMinutes)
+        check(tomorrowSlots.count > 4, "tomorrow offers \(tomorrowSlots.count) free gaps around its block",
+              "tomorrow offered almost no gaps: \(tomorrowSlots.count)")
+        print("INFO free slots tomorrow: \(tomorrowSlots.map { $0.label }.joined(separator: ", "))")
+        let blocked = tomorrowSlots.contains { $0.minutes == 10 * 60 || $0.minutes == 11 * 60 || $0.minutes == 11 * 60 + 30 }
+        check(!blocked, "the 10:00 to 12:00 block is not offered", "a taken hour was offered")
+
         let sheetView = ZStack {
             RootView(initialSection: .today).environmentObject(store)
             Color.black.opacity(0.35)
-            AddTaskView().environmentObject(store)
+            AddTaskView(initialDay: tomorrow).environmentObject(store)
                 .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
                 .shadow(color: .black.opacity(0.3), radius: 30, x: 0, y: 20)
         }
@@ -116,6 +125,11 @@ enum AddTaskSelfTest {
 
         shoot(RootView(initialSection: .tasks, tasksPhase: "all").environmentObject(store),
               to: url.appendingPathComponent("add-voice-task-in-list.png"))
+
+        // The same screen with related work on the task: no line, no accusation.
+        FocusChecker.shared.applyForCapture(related, task: running)
+        shoot(RootView(initialSection: .today).environmentObject(store),
+              to: url.appendingPathComponent("focus-related-ok.png"))
 
         print(failures == 0 ? "ADD RESULT PASS" : "ADD RESULT FAIL (\(failures))")
         return failures == 0 ? 0 : 1
