@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import Foundation
 import UserNotifications
 
@@ -35,7 +36,7 @@ final class FocusChecker: ObservableObject {
     private let penaltyPerSighting: Int = 2
     private var penaltySentToday: Int = 0
 
-    private let workApps = ["safari", "google chrome", "firefox", "arc", "notes", "mail", "xcode",
+    static let workApps = ["safari", "google chrome", "firefox", "arc", "notes", "mail", "xcode",
                             "code", "cursor", "pages", "numbers", "keynote", "preview", "figma",
                             "slack", "terminal", "iterm", "obsidian", "notion", "word", "excel",
                             "powerpoint", "finder", "calendar", "photos", "drive", "google drive"]
@@ -87,7 +88,7 @@ final class FocusChecker: ObservableObject {
             return FocusVerdict(onTask: true, reason: "\(appName) is showing \(task.title.lowercased())", app: appName)
         }
         // A work tool with nothing to contradict it gets the benefit of the doubt.
-        if workApps.contains(where: { appName.lowercased().contains($0) }) {
+        if FocusChecker.workApps.contains(where: { appName.lowercased().contains($0) }) {
             return FocusVerdict(onTask: true, reason: "\(appName), a work app for this task", app: appName)
         }
         // Only an app that is plainly something else, with no link to the task,
