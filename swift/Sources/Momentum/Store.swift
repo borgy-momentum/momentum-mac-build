@@ -18,6 +18,10 @@ final class Store: ObservableObject {
     @Published var finishSheetTask: TaskItem?
     @Published var celebration: Celebration?
     @Published var celebrationTask: TaskItem?
+    /// The plus, from Today or Tasks: one sheet, one flow.
+    @Published var showAddTask = false
+    /// A title carried into the sheet, when the plus is opened from elsewhere.
+    @Published var pendingTaskTitle: String?
     @Published var lastSync: Date?
 
     /// The app's own clock, republished every second while it runs. Anything on
@@ -147,6 +151,25 @@ final class Store: ObservableObject {
         } catch {
             self.error = error.localizedDescription
         }
+    }
+
+    /// What the plus does, from Today and from Tasks.
+    func openAddTask(title: String? = nil) {
+        pendingTaskTitle = title
+        showAddTask = true
+    }
+
+    /// Adds a task and puts it straight at the top of the list, so it is visible
+    /// the moment the sheet closes.
+    @discardableResult
+    func createTask(title: String, projectID: String?, dueAt: Date?) async throws -> TaskItem {
+        let task = try await API.shared.createTask(title: title, projectId: projectID, dueAt: dueAt)
+        if var state = state {
+            state.tasks.insert(task, at: 0)
+            self.state = state
+        }
+        await refreshQuietly()
+        return task
     }
 
     /// Moving a task to another category, or to none. Nothing is inferred: the

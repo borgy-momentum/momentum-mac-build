@@ -322,7 +322,13 @@ struct TaskCard: View {
                     .strikethrough(task.state == "done", color: Theme.muted(scheme))
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
-                categoryMenu
+                WrapHStack(spacing: 6) {
+                    categoryMenu
+                    // A task with a time says so, wherever it was created from.
+                    if let due = task.due_at, let date = iso(due) {
+                        Chip(text: date.formatted(date: .omitted, time: .shortened), tone: .time)
+                    }
+                }
             }
             Spacer(minLength: 0)
             if task.state != "done" {

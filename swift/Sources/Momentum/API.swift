@@ -113,6 +113,20 @@ final class API {
         _ = try await request("/api/tasks/\(id)", method: "PATCH", body: ["state": state])
     }
 
+    /// Adding a task from the app itself, the same record the web writes.
+    func createTask(title: String, projectId: String?, dueAt: Date?) async throws -> TaskItem {
+        var b: [String: Any] = ["title": title]
+        if let projectId { b["project_id"] = projectId }
+        if let dueAt {
+            let f = ISO8601DateFormatter()
+            f.formatOptions = [.withInternetDateTime]
+            b["due_at"] = f.string(from: dueAt)
+        }
+        let data = try await request("/api/tasks", method: "POST", body: b)
+        struct Response: Decodable { let task: TaskItem }
+        return try JSONDecoder().decode(Response.self, from: data).task
+    }
+
     /// The category is a real project of his, or nothing at all. The server
     /// refuses an id that is not his, so a task cannot drift into a fake category.
     func setProject(_ id: String, _ projectId: String?) async throws {

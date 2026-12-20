@@ -69,6 +69,13 @@ jobs:
           swift/.build/Momentum.app/Contents/MacOS/Momentum --capture-selftest "$PWD/dist/selftest" | tee dist/selftest.txt
           ls -la dist/selftest || true
 
+      - name: Capture add-task self-test - the plus, the free gaps, a spoken task
+        run: |
+          set -o pipefail
+          mkdir -p dist
+          swift/.build/Momentum.app/Contents/MacOS/Momentum --capture-addtask "$PWD/dist/addtask" | tee dist/addtask.txt
+          ls -la dist/addtask || true
+
       - name: Package
         run: |
           set -e

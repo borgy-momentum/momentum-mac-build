@@ -66,7 +66,9 @@ struct RootView: View {
                     .overlay(alignment: .bottomTrailing) {
                         // Same rule as the web: the floating add belongs to Today and
                         // Tasks only, so You, Week and Log never have it over a row.
-                        if section == .today || section == .tasks { AddFab() }
+                        if section == .today || section == .tasks {
+                            AddFab { store.openAddTask() }
+                        }
                     }
                     .safeAreaInset(edge: .bottom) { PermissionNote() }
                 }
@@ -82,6 +84,10 @@ struct RootView: View {
                 }
                 .sheet(item: $store.finishSheetTask) { task in
                     FinishSheet(task: task)
+                        .environmentObject(store)
+                }
+                .sheet(isPresented: $store.showAddTask) {
+                    AddTaskView()
                         .environmentObject(store)
                 }
             } else {
@@ -166,8 +172,9 @@ struct SignInView: View {
 /// The web app's floating add button, bottom right.
 struct AddFab: View {
     @Environment(\.colorScheme) private var scheme
+    var action: () -> Void = {}
     var body: some View {
-        Button {} label: {
+        Button(action: action) {
             Image(systemName: "plus")
                 .font(.system(size: 22, weight: .bold))
                 .foregroundStyle(.white)

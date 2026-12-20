@@ -16,6 +16,9 @@ struct MomentumApp: App {
         if let i = args.firstIndex(of: "--capture-selftest"), i + 1 < args.count {
             MainActor.assumeIsolated { exit(CaptureSelfTest.run(to: args[i + 1])) }
         }
+        if let i = args.firstIndex(of: "--capture-addtask"), i + 1 < args.count {
+            MainActor.assumeIsolated { exit(AddTaskSelfTest.run(to: args[i + 1])) }
+        }
     }
 
     var body: some Scene {
