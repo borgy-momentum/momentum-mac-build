@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 struct MomentumApp: App {
-    @StateObject private var store = Store()
+    @StateObject private var store = Store.shared
 
     init() {
         AppLog.install()

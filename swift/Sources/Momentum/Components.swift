@@ -307,6 +307,7 @@ struct TaskCard: View {
     @EnvironmentObject private var store: Store
     @Environment(\.colorScheme) private var scheme
     var task: TaskItem
+    @State private var showCategories = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -353,19 +354,40 @@ struct TaskCard: View {
     /// One list, exact names, and a way out: the chip says which category the
     /// task is in and opens the list of real ones.
     private var categoryMenu: some View {
-        Menu {
-            Button("No category") { Task { await store.setProject(task, nil) } }
-            Divider()
-            ForEach(store.state?.projects ?? []) { item in
-                Button("\(item.emoji) \(item.name)") { Task { await store.setProject(task, item.id) } }
-            }
+        Button {
+            showCategories = true
         } label: {
             Chip(text: store.projectName(task.project_id) ?? "No category",
                  tone: store.projectName(task.project_id) == nil ? .warn : .plain)
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
+        .buttonStyle(.plain)
+        .popover(isPresented: $showCategories, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: 2) {
+                categoryRow("No category", nil)
+                Divider().padding(.vertical, 2)
+                ForEach(store.state?.projects ?? []) { item in
+                    categoryRow("\(item.emoji) \(item.name)", item.id)
+                }
+            }
+            .padding(8)
+            .frame(minWidth: 220)
+        }
+    }
+
+    private func categoryRow(_ label: String, _ id: String?) -> some View {
+        Button {
+            showCategories = false
+            Task { await store.setProject(task, id) }
+        } label: {
+            HStack(spacing: 8) {
+                Text(label).font(.system(size: 13.5, weight: .semibold))
+                Spacer(minLength: 0)
+                if task.project_id == id { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)) }
+            }
+            .padding(.horizontal, 10).padding(.vertical, 7)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 
