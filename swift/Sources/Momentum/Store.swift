@@ -151,6 +151,39 @@ final class Store: ObservableObject {
     }
 
 
+    /// Start tracking a block: the task it makes becomes the running one.
+    func startBlock(_ block: PlanBlock) async {
+        do {
+            let r = try await API.shared.startBlock(block.id)
+            if var copy = state {
+                copy.tasks = r.tasks
+                copy.stats = r.stats
+                copy.week = r.week
+                copy.log = r.log
+                state = copy
+            }
+            await refreshQuietly()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    /// Finish a block. If it already started its task, finishing that task closes
+    /// the block too, so it goes through the same finish sheet as any task.
+    func finishBlock(_ block: PlanBlock) async {
+        if let taskId = block.task_id, let task = state?.tasks.first(where: { $0.id == taskId }), task.state == "doing" {
+            beginFinish(task)
+            return
+        }
+        do {
+            let week = try await API.shared.updateBlock(block.id, ["status": "done"])
+            applyWeek(week)
+            await refreshQuietly()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
     // ---- Ask Instinct ----
     func loadCommands() async {
         do {

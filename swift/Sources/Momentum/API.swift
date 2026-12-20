@@ -94,6 +94,21 @@ final class API {
         return try JSONDecoder().decode(WeekResponse.self, from: data).week
     }
 
+    /// Starting a block starts the work itself: the worker makes one task for it
+    /// and links the two, so the timer, the log and the week agree.
+    struct BlockStartResponse: Codable {
+        var task: TaskItem
+        var tasks: [TaskItem]
+        var stats: Stats
+        var week: Week
+        var log: [LogEntry]
+    }
+
+    func startBlock(_ id: String) async throws -> BlockStartResponse {
+        let data = try await request("/api/plan/\(id)/start", method: "POST", body: [:])
+        return try JSONDecoder().decode(BlockStartResponse.self, from: data)
+    }
+
     func setState(_ id: String, _ state: String) async throws {
         _ = try await request("/api/tasks/\(id)", method: "PATCH", body: ["state": state])
     }

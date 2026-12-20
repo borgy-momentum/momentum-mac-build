@@ -1,6 +1,70 @@
 import AppKit
 import SwiftUI
 
+/// Sample data for the captures, built around the moment the build runs so the
+/// screens always show a block that is actually running.
+enum Sample {
+    static let dayFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        f.timeZone = TimeZone(identifier: "UTC")
+        return f
+    }()
+
+    static let timeFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm"
+        f.timeZone = TimeZone.current
+        return f
+    }()
+
+    static var today: String { dayFormatter.string(from: Date()) }
+
+    static func day(_ offset: Int) -> String {
+        dayFormatter.string(from: Date().addingTimeInterval(Double(offset) * 86400))
+    }
+
+    static func clock(_ offsetMinutes: Int) -> String {
+        timeFormatter.string(from: Date().addingTimeInterval(Double(offsetMinutes) * 60))
+    }
+
+    /// The week starts on Sunday, like the server's week_start.
+    static var weekStart: String {
+        let calendar = Calendar(identifier: .gregorian)
+        var components = calendar.dateComponents(in: TimeZone(identifier: "UTC")!, from: Date())
+        components.hour = 12
+        let noon = calendar.date(from: components) ?? Date()
+        let weekday = calendar.component(.weekday, from: noon)
+        return dayFormatter.string(from: noon.addingTimeInterval(Double(1 - weekday) * 86400))
+    }
+
+    static var blocks: [PlanBlock] {
+        [
+            PlanBlock(id: "b1", day: today, project_id: "p1",
+                      label: "Tell muse to make the KDP covers and merch mockups for next week",
+                      start_time: clock(-30), end_time: clock(60), result: "planned",
+                      note: nil, repeat_kind: "days", repeat_days: "0,2,4", series_id: "s1"),
+            PlanBlock(id: "b2", day: today, project_id: "p2", label: "Download the daily merch file",
+                      start_time: clock(90), end_time: clock(180), result: "planned",
+                      note: nil, repeat_kind: "daily", repeat_days: nil, series_id: "s2"),
+            PlanBlock(id: "b3", day: today, project_id: "p3", label: "Morning review",
+                      start_time: clock(-240), end_time: clock(-210), result: "missed",
+                      note: nil, repeat_kind: "once", repeat_days: nil, series_id: nil),
+            PlanBlock(id: "b4", day: day(1), project_id: "p3", label: "Edit reel captions",
+                      start_time: "10:00", end_time: "12:00", result: "planned",
+                      note: nil, repeat_kind: "once", repeat_days: nil, series_id: nil),
+            PlanBlock(id: "b5", day: day(2), project_id: "p1",
+                      label: "Tell muse to make the KDP covers and merch mockups for next week",
+                      start_time: clock(-30), end_time: clock(60), result: "planned",
+                      note: nil, repeat_kind: "days", repeat_days: "0,2,4", series_id: "s1"),
+            PlanBlock(id: "b6", day: day(4), project_id: "p1",
+                      label: "Tell muse to make the KDP covers and merch mockups for next week",
+                      start_time: clock(-30), end_time: clock(60), result: "planned",
+                      note: nil, repeat_kind: "days", repeat_days: "0,2,4", series_id: "s1")
+        ]
+    }
+}
+
 /// Renders the app's screens to PNGs offscreen, so the layout can be looked at
 /// on a machine with no display. Used by the build, not by the app.
 @MainActor
@@ -29,14 +93,10 @@ enum ScreenRenderer {
             log: [
                 LogEntry(id: "l1", summary: "Plan next week's blocks", minutes: 25, created_at: ISO8601DateFormatter().string(from: Date().addingTimeInterval(-600)))
             ],
-            week: Week(week_start: "2026-12-20", blocks: [
-                PlanBlock(id: "b1", day: "2026-12-20", label: "Tell muse to make the KDP covers and merch mockups for next week", start_time: "13:00", end_time: "15:00", result: "planned", repeat_kind: "days", repeat_days: "0,2,4", series_id: "s1"),
-                PlanBlock(id: "b2", day: "2026-12-20", label: "Download the daily merch file", start_time: "15:30", end_time: "17:00", result: "planned", repeat_kind: "daily", repeat_days: nil, series_id: "s2"),
-                PlanBlock(id: "b3", day: "2026-12-21", label: "Edit reel captions", start_time: "10:00", end_time: "12:00", result: "planned", repeat_kind: "once", repeat_days: nil, series_id: nil),
-                PlanBlock(id: "b4", day: "2026-12-22", label: "Tell muse to make the KDP covers and merch mockups for next week", start_time: "13:00", end_time: "15:00", result: "planned", repeat_kind: "days", repeat_days: "0,2,4", series_id: "s1"),
-                PlanBlock(id: "b5", day: "2026-12-24", label: "Tell muse to make the KDP covers and merch mockups for next week", start_time: "13:00", end_time: "15:00", result: "planned", repeat_kind: "days", repeat_days: "0,2,4", series_id: "s1")
-            ], done_blocks: 0, planned_blocks: 3, missed_blocks: 0, done_tasks: 1, done_minutes: 25, days_left: 7),
-            stats: Stats(done_today: 1, minutes_today: 50, open_count: 4, doing_count: 1, today: "2026-12-20")
+            week: Week(week_start: Sample.weekStart, blocks: Sample.blocks, done_blocks: 0,
+                        planned_blocks: Sample.blocks.count, missed_blocks: 1, done_tasks: 1,
+                        done_minutes: 25, days_left: 7),
+            stats: Stats(done_today: 1, minutes_today: 50, open_count: 4, doing_count: 1, today: Sample.today)
         )
         store.commands = [
             CommandItem(id: "c1", text: "fix my day", status: "done",
@@ -58,10 +118,7 @@ enum ScreenRenderer {
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         let store = sampleStore()
         // Show the header's update pill in the captures: a newer build exists.
-        BlockReminders.shared.startingNow = PlanBlock(id: "b1", day: "2026-12-20", project_id: nil,
-                                                       label: "Tell muse to make the KDP covers and merch mockups for next week",
-                                                       start_time: "13:00", end_time: "15:00", result: "planned",
-                                                       note: nil, repeat_kind: "days", repeat_days: "0,2,4", series_id: "s1")
+        BlockReminders.shared.startingNow = Sample.blocks.first
         UpdateCheck.shared.newer = BuildPointer(version: "2.0.99", build: 99, commit: "abc1234",
                                                 url: "https://momentum.whatifyday.workers.dev/downloads/Momentum-native.dmg",
                                                 published_at: "2026-12-20T10:00:00Z")
@@ -112,7 +169,7 @@ enum ScreenRenderer {
 
 
         // the week block sheet: editing a repeating block, and a new one with days picked
-        let editBlock = PlanBlock(id: "b1", day: "2026-12-20", label: "Tell muse to make the KDP covers and merch mockups for next week", start_time: "13:00", end_time: "15:00", result: "planned", repeat_kind: "days", repeat_days: "0,2,4", series_id: "s1")
+        let editBlock = Sample.blocks.first!
         let editSheet = ZStack {
             RootView(initialSection: .week).environmentObject(store)
             Color.black.opacity(0.45)

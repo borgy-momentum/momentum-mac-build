@@ -5,8 +5,42 @@ struct TodayView: View {
     @Environment(\.colorScheme) private var scheme
 
     private var doing: [TaskItem] { (store.state?.tasks ?? []).filter { $0.state == "doing" } }
-    private var upNext: [TaskItem] { Array((store.state?.tasks ?? []).filter { $0.state == "todo" }.prefix(6)) }
     private var doneToday: [LogEntry] { Array((store.state?.log ?? []).prefix(4)) }
+
+    private var today: String { store.state?.stats.today ?? "" }
+
+    private var todayBlocks: [PlanBlock] {
+        (store.state?.week?.blocks ?? [])
+            .filter { $0.day == today }
+            .sorted { ($0.start_time ?? "") < ($1.start_time ?? "") }
+    }
+
+    /// Today's blocks without the ones whose window has gone by, one row per
+    /// recurring block.
+    private var liveBlocks: [PlanBlock] {
+        nextOccurrences(todayBlocks.filter { blockPhase($0, today: today) != .missed && blockPhase($0, today: today) != .past }, today: today)
+    }
+
+    /// A block that went by without being started is not still up next.
+    private var missedBlocks: [PlanBlock] {
+        todayBlocks.filter {
+            let phase = blockPhase($0, today: today)
+            return phase == .missed || phase == .past
+        }
+    }
+
+    private func hasRunningTask(_ block: PlanBlock) -> Bool {
+        guard let id = block.task_id else { return false }
+        return (store.state?.tasks ?? []).contains { $0.id == id && $0.state == "doing" }
+    }
+
+    private var runningBlocks: [PlanBlock] {
+        liveBlocks.filter { blockPhase($0, today: today) == .running && !hasRunningTask($0) }
+    }
+
+    private var upcomingBlocks: [PlanBlock] {
+        liveBlocks.filter { blockPhase($0, today: today) == .planned && !hasRunningTask($0) }
+    }
 
     var body: some View {
         let user = store.state?.user
@@ -29,13 +63,28 @@ struct TodayView: View {
                     onToggleCapture: { Task { await store.setCapture(task, (task.capture ?? 1) == 0) } })
         }
 
+        ForEach(runningBlocks) { block in
+            BlockNowCard(block: block)
+        }
+
         SectionHead(title: "Up next", link: "See all")
-        if upNext.isEmpty {
+        let upBlocks = Array(upcomingBlocks.prefix(6))
+        let upTasks = Array((store.state?.tasks ?? []).filter { $0.state == "todo" }.prefix(max(0, 6 - upBlocks.count)))
+        if upBlocks.isEmpty && upTasks.isEmpty {
             EmptyBox(title: "Nothing queued", subtitle: "Add the first thing you want to move today.")
         } else {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 26), GridItem(.flexible(), spacing: 26)],
                       alignment: .leading, spacing: 12) {
-                ForEach(upNext) { task in TaskCard(task: task) }
+                ForEach(upBlocks) { block in BlockCard(block: block, today: today) }
+                ForEach(upTasks) { task in TaskCard(task: task) }
+            }
+        }
+
+        if !missedBlocks.isEmpty {
+            SectionHead(title: "Missed today")
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 26), GridItem(.flexible(), spacing: 26)],
+                      alignment: .leading, spacing: 12) {
+                ForEach(missedBlocks) { block in BlockCard(block: block, today: today) }
             }
         }
 

@@ -53,6 +53,10 @@ struct PlanBlock: Codable, Identifiable {
     var repeat_kind: String?
     var repeat_days: String?
     var series_id: String?
+    /// The task this block started, when he started it. One piece of work in two
+    /// records: finishing the task closes the block.
+    var task_id: String? = nil
+    var status: String? = nil
 }
 
 struct Week: Codable {

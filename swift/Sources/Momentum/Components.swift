@@ -325,11 +325,14 @@ struct Chip: View {
     var body: some View {
         Text(text)
             .font(.system(size: 11.5, weight: .bold))
+            .lineLimit(1)
+            .truncationMode(.tail)
             .padding(.horizontal, 9)
             .padding(.vertical, 4)
             .background(background)
             .foregroundStyle(foreground)
             .clipShape(Capsule())
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var background: Color {

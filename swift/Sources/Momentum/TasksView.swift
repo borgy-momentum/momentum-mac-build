@@ -19,14 +19,43 @@ struct TasksView: View {
 
     private var projects: [Project] { store.state?.projects ?? [] }
 
+    private var today: String { store.state?.stats.today ?? "" }
+    private var projectFilter: String? { filter.hasPrefix("p:") ? String(filter.dropFirst(2)) : nil }
+    private var phaseFilter: String { projectFilter == nil ? filter : "open" }
+
+    /// Blocks are the plan he actually looks at, so they belong in this list too,
+    /// one row per recurring block: its next occurrence, not all seven days.
+    private var blocks: [PlanBlock] {
+        var list = nextOccurrences(store.state?.week?.blocks ?? [], today: today,
+                                   keepDone: phaseFilter == "done" || phaseFilter == "all")
+        switch phaseFilter {
+        case "doing":
+            list = list.filter { blockPhase($0, today: today) == .running }
+        case "done":
+            list = list.filter { blockPhase($0, today: today) == .done }
+        case "all":
+            break
+        default:
+            list = list.filter {
+                let phase = blockPhase($0, today: today)
+                return phase == .planned || phase == .running || phase == .past
+            }
+        }
+        if let projectFilter {
+            list = list.filter { $0.project_id == projectFilter }
+        }
+        return list
+    }
+
     var body: some View {
         SectionHead(title: "Tasks", link: "+ New")
         chips
-        if filtered.isEmpty {
+        if filtered.isEmpty && blocks.isEmpty {
             EmptyBox(title: "Nothing here", subtitle: "Finish something and it will land here.")
         } else {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 26), GridItem(.flexible(), spacing: 26)],
                       alignment: .leading, spacing: 12) {
+                ForEach(blocks) { block in BlockCard(block: block, today: today) }
                 ForEach(filtered) { task in TaskCard(task: task) }
             }
         }
