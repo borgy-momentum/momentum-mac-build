@@ -100,6 +100,26 @@ jobs:
           done
           true
 
+      - name: Repro - a real sign-in, a real task, the real launch path
+        run: |
+          set -o pipefail
+          EMAIL="repro-$(date +%s)@momentum.local"
+          PASS="repro-pass-1234"
+          curl -s -X POST -H 'content-type: application/json' \
+            -d "{\"email\":\"$EMAIL\",\"password\":\"$PASS\",\"name\":\"Repro\"}" \
+            https://momentum.whatifyday.workers.dev/api/auth/signup > /dev/null
+          COOKIE=$(curl -s -i -X POST -H 'content-type: application/json' \
+            -d "{\"email\":\"$EMAIL\",\"password\":\"$PASS\"}" \
+            https://momentum.whatifyday.workers.dev/api/auth/login | grep -i '^set-cookie' | sed 's/.*wl_s=\([^;]*\).*/\1/')
+          curl -s -X POST -H "Cookie: wl_s=$COOKIE" -H 'content-type: application/json' \
+            -d '{"title":"Repro task"}' https://momentum.whatifyday.workers.dev/api/tasks > /dev/null
+          mkdir -p dist
+          swift/.build/Momentum.app/Contents/MacOS/Momentum --repro "$EMAIL" "$PASS" | tee dist/repro.txt || true
+          echo "== app log =="; tail -40 "$HOME/Library/Logs/Momentum/momentum.log" || true
+          echo "== crash reports =="; ls -la "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null || true
+          for f in "$HOME"/Library/Logs/DiagnosticReports/Momentum*; do [ -f "$f" ] || continue; echo "---- $f"; head -100 "$f"; done
+          true
+
       - name: Package
         run: |
           set -e

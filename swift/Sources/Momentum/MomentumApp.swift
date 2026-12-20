@@ -21,6 +21,13 @@ struct MomentumApp: App {
         if let i = args.firstIndex(of: "--capture-addtask"), i + 1 < args.count {
             MainActor.assumeIsolated { exit(AddTaskSelfTest.run(to: args[i + 1])) }
         }
+        // Signs in for real, starts a task, and lets the app run its own launch
+        // path, so a crash on a real account shows up on the build machine.
+        if let i = args.firstIndex(of: "--repro"), i + 2 < args.count {
+            MainActor.assumeIsolated {
+                exit(LaunchRepro.run(email: args[i + 1], password: args[i + 2]))
+            }
+        }
     }
 
     var body: some Scene {
