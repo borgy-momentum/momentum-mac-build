@@ -83,6 +83,7 @@ final class CaptureAgent: ObservableObject {
     /// Started once, at launch, before any screen exists. Idempotent: calling it
     /// again (the self-test does, with a short interval) replaces the timer.
     func start(interval: TimeInterval = 30 * 60) {
+        AppLog.write("CaptureAgent.start interval=\(Int(interval))")
         self.interval = interval
         prepare()
         observeLifecycle()
@@ -240,6 +241,7 @@ final class CaptureAgent: ObservableObject {
         }
 
         let dir = todayDir
+        AppLog.write("capture: grabbing")
         if let file = grabOverride?(dir) ?? grab(into: dir) {
             lastShot = Date()
             lastShotAt = lastShot

@@ -33,6 +33,7 @@ final class BlockReminders: ObservableObject {
     }
 
     func askPermission() async {
+        guard Bundle.main.bundleIdentifier != nil else { return }
         do {
             authorized = try await UNUserNotificationCenter.current()
                 .requestAuthorization(options: [.alert, .sound, .badge])

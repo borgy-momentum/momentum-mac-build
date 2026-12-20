@@ -76,6 +76,30 @@ jobs:
           swift/.build/Momentum.app/Contents/MacOS/Momentum --capture-addtask "$PWD/dist/addtask" | tee dist/addtask.txt
           ls -la dist/addtask || true
 
+      - name: Launch the app like a user and read its own log
+        run: |
+          mkdir -p dist
+          BIN=swift/.build/Momentum.app/Contents/MacOS/Momentum
+          "$BIN" > dist/launch.txt 2>&1 &
+          PID=$!
+          sleep 15
+          if kill -0 $PID 2>/dev/null; then
+            echo "STILL RUNNING after 15s" | tee -a dist/launch.txt
+            kill $PID 2>/dev/null || true
+          else
+            wait $PID || echo "EXITED before 15s" | tee -a dist/launch.txt
+          fi
+          echo "== app log ==" | tee -a dist/launch.txt
+          cat "$HOME/Library/Logs/Momentum/momentum.log" 2>/dev/null | tee -a dist/launch.txt || echo "(no app log)"
+          echo "== crash reports ==" | tee -a dist/launch.txt
+          ls -la "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null || true
+          for f in "$HOME"/Library/Logs/DiagnosticReports/Momentum*; do
+            [ -f "$f" ] || continue
+            echo "---- $f" | tee -a dist/launch.txt
+            head -80 "$f" | tee -a dist/launch.txt
+          done
+          true
+
       - name: Package
         run: |
           set -e

@@ -41,9 +41,32 @@ final class FocusChecker: ObservableObject {
                             "slack", "terminal", "iterm", "obsidian", "notion", "word", "excel",
                             "powerpoint", "finder", "calendar", "photos", "drive", "google drive"]
 
-    init() {
+    private var askedForNotifications = false
+    private var lookedForModel = false
+
+    /// Deliberately does nothing: this object is created the moment the app draws
+    /// its first screen, and a launch must never depend on a permission, a
+    /// notification centre or a process spawn.
+    init() {}
+
+    /// Both of these are looked up the first time they are actually needed, not at
+    /// launch, and a failure is remembered rather than repeated.
+    func prepareForJudging() {
+        if !askedForNotifications {
+            askedForNotifications = true
+            Self.askNotificationsOnce()
+        }
+        if !lookedForModel {
+            lookedForModel = true
+            model = Self.localModel()
+        }
+    }
+
+    static func askNotificationsOnce() {
+        // Asking for notifications from an app that is not a registered bundle is
+        // what throws, so it is only asked when there is a real bundle identifier.
+        guard Bundle.main.bundleIdentifier != nil else { return }
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
-        model = Self.localModel()
     }
 
     // MARK: - what must never be looked at
@@ -104,6 +127,7 @@ final class FocusChecker: ObservableObject {
 
     func check(shotAt file: URL, task: TaskItem?) async {
         guard enabled else { return }
+        prepareForJudging()
         guard let task else { return }
         let front = NSWorkspace.shared.frontmostApplication
         let app = front?.localizedName
@@ -135,6 +159,7 @@ final class FocusChecker: ObservableObject {
         if let last = lastAlert, last.reason == verdict.reason, Date().timeIntervalSince(last.when) < quietFor { return }
         lastAlert = (verdict.reason, Date())
         NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
+        guard Bundle.main.bundleIdentifier != nil else { return }
         let content = UNMutableNotificationContent()
         content.title = "Off task"
         content.body = "\(verdict.reason). Back to \(task.title)."
