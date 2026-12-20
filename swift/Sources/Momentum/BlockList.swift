@@ -46,7 +46,7 @@ func blockLength(_ block: PlanBlock) -> Int {
 }
 
 func blockWindow(_ block: PlanBlock, today: String) -> String {
-    let window = "\(block.start_time ?? "--")\(block.end_time.map { "-" + $0 } ?? "")"
+    let window = "\(block.start_time ?? "--")\(block.end_time.map { "–" + $0 } ?? "")"
     if block.day == today { return window }
     let formatter = DateFormatter()
     formatter.dateFormat = "yyyy-MM-dd"

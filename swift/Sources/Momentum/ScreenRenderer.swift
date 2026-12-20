@@ -142,6 +142,18 @@ enum ScreenRenderer {
                      to: url.appendingPathComponent("\(section.rawValue.lowercased())-1440.png"))
         }
 
+        // A tall Today, so the whole page shows: Up next with blocks, the missed
+        // group and the finished list, not just what fits on a laptop screen.
+        do {
+            let height = 1500.0
+            let view = RootView(initialSection: .today)
+                .environmentObject(store)
+                .environment(\.colorScheme, .light)
+                .frame(width: 1280, height: height)
+            snapshot(view, size: NSSize(width: 1280, height: height),
+                     to: url.appendingPathComponent("today-tall.png"))
+        }
+
         // the celebration and the finish sheet, on the sample account
         let celebration = Celebration(xp_gained: 88, xp_total: 333, level: 2, level_up: true,
                                       streak_days: 4, done_today: 3, first_of_day: false)
