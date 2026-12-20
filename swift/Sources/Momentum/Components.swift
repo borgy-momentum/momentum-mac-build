@@ -322,9 +322,7 @@ struct TaskCard: View {
                     .strikethrough(task.state == "done", color: Theme.muted(scheme))
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
-                if let project = store.projectName(task.project_id) {
-                    Chip(text: project)
-                }
+                categoryMenu
             }
             Spacer(minLength: 0)
             if task.state != "done" {
@@ -344,6 +342,24 @@ struct TaskCard: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .card(radius: Theme.rLG, flat: task.state == "done")
+    }
+
+    /// One list, exact names, and a way out: the chip says which category the
+    /// task is in and opens the list of real ones.
+    private var categoryMenu: some View {
+        Menu {
+            Button("No category") { Task { await store.setProject(task, nil) } }
+            Divider()
+            ForEach(store.state?.projects ?? []) { item in
+                Button("\(item.emoji) \(item.name)") { Task { await store.setProject(task, item.id) } }
+            }
+        } label: {
+            Chip(text: store.projectName(task.project_id) ?? "No category",
+                 tone: store.projectName(task.project_id) == nil ? .warn : .plain)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
     }
 }
 

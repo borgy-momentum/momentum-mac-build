@@ -149,6 +149,17 @@ final class Store: ObservableObject {
         }
     }
 
+    /// Moving a task to another category, or to none. Nothing is inferred: the
+    /// category is exactly what he picks here.
+    func setProject(_ task: TaskItem, _ projectId: String?) async {
+        do {
+            try await API.shared.setProject(task.id, projectId)
+            await refreshQuietly()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
     /// Screenshots belong to the task, not the app: flipping it here changes the
     /// running task everywhere and takes effect on the next tick, no relaunch.
     func setCapture(_ task: TaskItem, _ on: Bool) async {

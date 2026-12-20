@@ -112,6 +112,12 @@ final class API {
     func setState(_ id: String, _ state: String) async throws {
         _ = try await request("/api/tasks/\(id)", method: "PATCH", body: ["state": state])
     }
+
+    /// The category is a real project of his, or nothing at all. The server
+    /// refuses an id that is not his, so a task cannot drift into a fake category.
+    func setProject(_ id: String, _ projectId: String?) async throws {
+        _ = try await request("/api/tasks/\(id)", method: "PATCH", body: ["project_id": projectId ?? NSNull()])
+    }
 }
 
 /// One request he typed into the app's Ask Instinct box.
