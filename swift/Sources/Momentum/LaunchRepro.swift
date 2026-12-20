@@ -14,7 +14,9 @@ enum LaunchRepro {
         var failed = false
 
         Task { @MainActor in
-            await store.login(email: email, password: password)
+            store.email = email
+            store.password = password
+            await store.signIn()
             AppLog.write("repro: signed in=\(store.signedIn) tasks=\(store.state?.tasks.count ?? -1)")
             if let todo = (store.state?.tasks ?? []).first(where: { $0.state == "todo" }) {
                 await store.start(todo)
