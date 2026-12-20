@@ -1,0 +1,176 @@
+import AppKit
+import SwiftUI
+
+/// Renders the app's screens to PNGs offscreen, so the layout can be looked at
+/// on a machine with no display. Used by the build, not by the app.
+@MainActor
+enum ScreenRenderer {
+    /// Data matching the web app's sample account, so a side-by-side comparison
+    /// is comparing layout rather than different content.
+    static func sampleStore() -> Store {
+        let store = Store()
+        store.signedIn = true
+        store.state = AppState(
+            user: User(id: "u1", email: "layoutcheck@momentum.local", name: "Muhammad", emoji: "🐺",
+                       xp: 88, streak_days: 1, level: 1, xp_into_level: 88, xp_for_next: 300,
+                       debt_blocks: 0, pledge_streak: 0),
+            tasks: [
+                TaskItem(id: "t1", title: "Write the launch email", state: "doing", project_id: "p1", notes: nil, minutes: nil, started_at: ISO8601DateFormatter().string(from: Date().addingTimeInterval(-30)), ended_at: nil, due_at: nil, capture: nil),
+                TaskItem(id: "t2", title: "Upload 3 KDP covers", state: "todo", project_id: "p1", notes: nil, minutes: nil, started_at: nil, ended_at: nil, due_at: nil, capture: nil),
+                TaskItem(id: "t3", title: "Download the daily merch file", state: "todo", project_id: "p2", notes: nil, minutes: nil, started_at: nil, ended_at: nil, due_at: nil, capture: nil),
+                TaskItem(id: "t4", title: "Edit the reel captions", state: "todo", project_id: "p3", notes: nil, minutes: nil, started_at: nil, ended_at: nil, due_at: nil, capture: nil),
+                TaskItem(id: "t5", title: "Plan next week's blocks", state: "done", project_id: nil, notes: nil, minutes: 25, started_at: nil, ended_at: nil, due_at: nil, capture: nil)
+            ],
+            projects: [
+                Project(id: "p1", name: "KDP", emoji: "📚", color: "#FF6B2C"),
+                Project(id: "p2", name: "Merch", emoji: "👕", color: "#1F5BFF"),
+                Project(id: "p3", name: "YouTube", emoji: "🎬", color: "#0E9F6E")
+            ],
+            log: [
+                LogEntry(id: "l1", summary: "Plan next week's blocks", minutes: 25, created_at: ISO8601DateFormatter().string(from: Date().addingTimeInterval(-600)))
+            ],
+            week: Week(week_start: "2026-12-20", blocks: [
+                PlanBlock(id: "b1", day: "2026-12-20", label: "Tell muse to make the KDP covers and merch mockups for next week", start_time: "13:00", end_time: "15:00", result: "planned", repeat_kind: "days", repeat_days: "0,2,4", series_id: "s1"),
+                PlanBlock(id: "b2", day: "2026-12-20", label: "Download the daily merch file", start_time: "15:30", end_time: "17:00", result: "planned", repeat_kind: "daily", repeat_days: nil, series_id: "s2"),
+                PlanBlock(id: "b3", day: "2026-12-21", label: "Edit reel captions", start_time: "10:00", end_time: "12:00", result: "planned", repeat_kind: "once", repeat_days: nil, series_id: nil),
+                PlanBlock(id: "b4", day: "2026-12-22", label: "Tell muse to make the KDP covers and merch mockups for next week", start_time: "13:00", end_time: "15:00", result: "planned", repeat_kind: "days", repeat_days: "0,2,4", series_id: "s1"),
+                PlanBlock(id: "b5", day: "2026-12-24", label: "Tell muse to make the KDP covers and merch mockups for next week", start_time: "13:00", end_time: "15:00", result: "planned", repeat_kind: "days", repeat_days: "0,2,4", series_id: "s1")
+            ], done_blocks: 0, planned_blocks: 3, missed_blocks: 0, done_tasks: 1, done_minutes: 25, days_left: 7),
+            stats: Stats(done_today: 1, minutes_today: 50, open_count: 4, doing_count: 1, today: "2026-12-20")
+        )
+        store.commands = [
+            CommandItem(id: "c1", text: "fix my day", status: "done",
+                        result: "Fixed your day: 4 tasks.\n- Write the launch email: today 10:00-10:45\n- Upload 3 KDP covers: today 10:45-11:30\n- Download the daily merch file: today 11:30-12:15",
+                        error: nil, created_at: "2026-12-20T04:00:00Z"),
+            CommandItem(id: "c2", text: "summarise my week and send it to Muse", status: "queued",
+                        result: nil, error: nil, created_at: "2026-12-20T04:01:00Z")
+        ]
+        return store
+    }
+
+    /// Snapshot real SwiftUI views through AppKit. ImageRenderer returns its
+    /// "cannot render" placeholder for anything that touches the window/view
+    /// machinery, so each screen is hosted in an offscreen NSWindow instead.
+    static func capture(to dir: String) {
+        _ = NSApplication.shared
+        NSApplication.shared.setActivationPolicy(.accessory)
+        let url = URL(fileURLWithPath: dir, isDirectory: true)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        let store = sampleStore()
+        // Show the header's update pill in the captures: a newer build exists.
+        BlockReminders.shared.startingNow = PlanBlock(id: "b1", day: "2026-12-20", project_id: nil,
+                                                       label: "Tell muse to make the KDP covers and merch mockups for next week",
+                                                       start_time: "13:00", end_time: "15:00", result: "planned",
+                                                       note: nil, repeat_kind: "days", repeat_days: "0,2,4", series_id: "s1")
+        UpdateCheck.shared.newer = BuildPointer(version: "2.0.99", build: 99, commit: "abc1234",
+                                                url: "https://momentum.whatifyday.workers.dev/downloads/Momentum-native.dmg",
+                                                published_at: "2026-12-20T10:00:00Z")
+
+        for section in Section.allCases {
+            let name = section.rawValue.lowercased()
+            let view = RootView(initialSection: section)
+                .environmentObject(store)
+                .environment(\.colorScheme, .light)
+                .frame(width: 1280, height: 800)
+            snapshot(view, size: NSSize(width: 1280, height: 800),
+                     to: url.appendingPathComponent("\(name)-1280.png"))
+        }
+
+        for (section, w, h) in [(Section.today, 1440.0, 900.0)] {
+            let view = RootView(initialSection: section)
+                .environmentObject(store)
+                .environment(\.colorScheme, .light)
+                .frame(width: w, height: h)
+            snapshot(view, size: NSSize(width: w, height: h),
+                     to: url.appendingPathComponent("\(section.rawValue.lowercased())-1440.png"))
+        }
+
+        // the celebration and the finish sheet, on the sample account
+        let celebration = Celebration(xp_gained: 88, xp_total: 333, level: 2, level_up: true,
+                                      streak_days: 4, done_today: 3, first_of_day: false)
+        let finishedTask = TaskItem(id: "t1", title: "Write the launch email", state: "done", project_id: "p1",
+                                    notes: nil, minutes: 42, started_at: nil, ended_at: nil, due_at: nil, capture: 1)
+        let celebrate = CelebrationView(celebration: celebration, task: finishedTask,
+                                        project: "📚 KDP", onClose: {})
+            .environmentObject(store)
+            .environment(\.colorScheme, .light)
+            .frame(width: 1280, height: 800)
+        snapshot(celebrate, size: NSSize(width: 1280, height: 800),
+                 to: url.appendingPathComponent("celebration-1280.png"))
+
+        let sheet = ZStack {
+            RootView(initialSection: .today).environmentObject(store)
+            Color.black.opacity(0.45)
+            FinishSheet(task: finishedTask).environmentObject(store)
+                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                .shadow(color: .black.opacity(0.3), radius: 30, x: 0, y: 20)
+        }
+        .environment(\.colorScheme, .light)
+        .frame(width: 1280, height: 800)
+        snapshot(sheet, size: NSSize(width: 1280, height: 800),
+                 to: url.appendingPathComponent("finish-sheet-1280.png"))
+
+
+        // the week block sheet: editing a repeating block, and a new one with days picked
+        let editBlock = PlanBlock(id: "b1", day: "2026-12-20", label: "Tell muse to make the KDP covers and merch mockups for next week", start_time: "13:00", end_time: "15:00", result: "planned", repeat_kind: "days", repeat_days: "0,2,4", series_id: "s1")
+        let editSheet = ZStack {
+            RootView(initialSection: .week).environmentObject(store)
+            Color.black.opacity(0.45)
+            BlockSheet(block: editBlock).environmentObject(store)
+                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                .shadow(color: .black.opacity(0.3), radius: 30, x: 0, y: 20)
+        }
+        .environment(\.colorScheme, .light)
+        .frame(width: 1280, height: 800)
+        snapshot(editSheet, size: NSSize(width: 1280, height: 800),
+                 to: url.appendingPathComponent("block-sheet-edit-1280.png"))
+
+        let newSheet = ZStack {
+            RootView(initialSection: .week).environmentObject(store)
+            Color.black.opacity(0.45)
+            BlockSheet(day: "2026-12-22").environmentObject(store)
+                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                .shadow(color: .black.opacity(0.3), radius: 30, x: 0, y: 20)
+        }
+        .environment(\.colorScheme, .dark)
+        .frame(width: 1280, height: 800)
+        snapshot(newSheet, size: NSSize(width: 1280, height: 800),
+                 to: url.appendingPathComponent("block-sheet-new-1280-dark.png"))
+
+        let dark = RootView(initialSection: .today)
+            .environmentObject(store)
+            .environment(\.colorScheme, .dark)
+            .frame(width: 1280, height: 800)
+        snapshot(dark, size: NSSize(width: 1280, height: 800),
+                 to: url.appendingPathComponent("today-1280-dark.png"))
+
+        exit(0)
+    }
+
+    private static func snapshot<V: View>(_ view: V, size: NSSize, to url: URL) {
+        let hosting = NSHostingView(rootView: view)
+        hosting.frame = NSRect(origin: .zero, size: size)
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = hosting
+        window.setFrame(NSRect(origin: .zero, size: size), display: true)
+        window.orderFrontRegardless()
+        hosting.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.9))
+        hosting.layoutSubtreeIfNeeded()
+        hosting.displayIfNeeded()
+
+        let rect = hosting.bounds
+        if let rep = hosting.bitmapImageRepForCachingDisplay(in: rect) {
+            hosting.cacheDisplay(in: rect, to: rep)
+            if let png = rep.representation(using: .png, properties: [:]) {
+                try? png.write(to: url)
+                print("CAPTURED \(url.lastPathComponent) \(png.count) bytes")
+                window.orderOut(nil)
+                return
+            }
+        }
+        print("CAPTURE_FAILED \(url.lastPathComponent)")
+        window.orderOut(nil)
+    }
+}

@@ -1,0 +1,94 @@
+name: build-swift-macos
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Stamp the build number and commit
+        run: |
+          set -e
+          BUILD="${{ github.run_number }}"
+          COMMIT="$(printf '%s' '${{ github.sha }}' | cut -c1-7)"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD" swift/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 2.0.$BUILD" swift/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :MomentumBuildCommit string $COMMIT" swift/Info.plist 2>/dev/null || \
+            /usr/libexec/PlistBuddy -c "Set :MomentumBuildCommit $COMMIT" swift/Info.plist
+          echo "stamped build $BUILD commit $COMMIT"
+
+      - name: Build the SwiftUI app (universal)
+        working-directory: swift
+        run: swift build -c release --arch arm64 --arch x86_64 2>&1 | tail -40
+
+      - name: Assemble Momentum.app
+        run: |
+          set -e
+          APP=swift/.build/Momentum.app
+          rm -rf "$APP"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+          cp swift/.build/apple/Products/Release/Momentum "$APP/Contents/MacOS/Momentum"
+          cp swift/Info.plist "$APP/Contents/Info.plist"
+          cp assets/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+          cp swift/Sources/Momentum/Resources/AppIcon.png "$APP/Contents/Resources/AppIcon.png"
+          chmod +x "$APP/Contents/MacOS/Momentum"
+          file "$APP/Contents/MacOS/Momentum"
+
+      - name: Ad-hoc sign
+        run: |
+          set -e
+          codesign --force --deep --sign - swift/.build/Momentum.app
+          codesign --verify --deep --strict --verbose=2 swift/.build/Momentum.app
+          codesign -dv --verbose=2 swift/.build/Momentum.app 2>&1 | tee dist-native-signature.txt || true
+
+      - name: Capture boundary test
+        run: |
+          set -e
+          mkdir -p dist
+          swift/.build/Momentum.app/Contents/MacOS/Momentum --capture-boundary-test | tee dist/boundary.txt
+          ! grep -q "RESULT FAIL" dist/boundary.txt
+
+      - name: Capture the SwiftUI screens
+        run: |
+          mkdir -p dist
+          swift/.build/Momentum.app/Contents/MacOS/Momentum --capture-screens "$PWD/dist/screens" | tee dist/capture.txt || true
+          ls -la dist/screens || true
+
+      - name: Package
+        run: |
+          set -e
+          mkdir -p dist
+          ditto -c -k --sequesterRsrc --keepParent swift/.build/Momentum.app dist/Momentum-native.zip
+          rm -rf dmgroot && mkdir -p dmgroot
+          cp -R swift/.build/Momentum.app dmgroot/
+          ln -s /Applications dmgroot/Applications
+          hdiutil create -volname Momentum -srcfolder dmgroot -ov -format UDZO dist/Momentum-native.dmg
+          cp HOW-TO-OPEN.txt dist/ || true
+          mv dist-native-signature.txt dist/ 2>/dev/null || true
+          ls -la dist
+
+      - name: Publish the DMG as a release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG="build-${{ github.run_number }}"
+          gh release create "$TAG" \
+            "dist/Momentum-native.dmg#Momentum-native.dmg" \
+            --title "Momentum $TAG" \
+            --notes "Built from ${{ github.sha }} by run ${{ github.run_number }}." || \
+          gh release upload "$TAG" dist/Momentum-native.dmg --clobber
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Momentum-native
+          path: dist/**
+          if-no-files-found: warn

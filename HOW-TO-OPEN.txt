@@ -1,0 +1,46 @@
+Momentum for Mac
+================
+
+1. Unzip, then drag Momentum.app into Applications (or run it from here).
+
+2. macOS refuses the first launch because the app is not signed with an Apple
+   Developer certificate. Two ways past that, both normal for an app built
+   outside the App Store:
+
+   - Right-click (or Control-click) Momentum.app, choose Open, then Open again.
+   - Or, in Terminal:
+       xattr -dr com.apple.quarantine /Applications/Momentum.app
+
+   Each new build has to be allowed once more, and macOS asks again for Screen
+   Recording and Notification permission, because the builds are ad-hoc signed
+   rather than signed with one stable certificate.
+
+3. Screen Recording. The app never opens System Settings on its own and never
+   asks twice. Turn it on once here:
+       System Settings > Privacy & Security > Screen Recording > Momentum
+   Until it is on, the app simply does not capture, and it says so in a small
+   note at the bottom of its window. The moment you switch it on, the next
+   capture cycle picks it up; no relaunch needed.
+
+4. Sign in with your Momentum account. The window is the live app, laid out for
+   a laptop screen: sidebar on the left, cards in columns.
+
+Screenshots
+-----------
+Captures happen only while a task is actually running, one every 30 minutes,
+into a dated folder inside the Mac's temporary directory. Any folder that is
+not today's is deleted, so nothing survives the day and nothing is uploaded.
+
+The Screenshots tab lists today's captures with the time each was taken; tap
+one to see it full size. The tab only exists on the Mac.
+
+Focus alerts
+------------
+While a task is running, the app checks whether what is in front of you belongs
+to that task. If a local vision model is installed (Ollama with a small VLM),
+it looks at the capture itself; otherwise it uses the frontmost application.
+When it is clearly off-task you get one notification, and it stays quiet about
+that same app for 20 minutes. No task running means no checks at all.
+
+You can switch focus alerts off, and switch the vision check on or off, in the
+You tab of the app.

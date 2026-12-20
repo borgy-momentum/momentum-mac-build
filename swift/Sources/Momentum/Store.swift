@@ -1,0 +1,220 @@
+import AppKit
+import Foundation
+import SwiftUI
+
+@MainActor
+final class Store: ObservableObject {
+    static let shared = Store()
+
+    @Published var state: AppState?
+    @Published var commands: [CommandItem] = []
+    @Published var commandError: String?
+    @Published var loading = false
+    @Published var error: String?
+    @Published var signedIn = false
+    @Published var email = ""
+    @Published var password = ""
+    @Published var offline = false
+    @Published var finishSheetTask: TaskItem?
+    @Published var celebration: Celebration?
+    @Published var celebrationTask: TaskItem?
+    @Published var lastSync: Date?
+
+    private var syncTimer: Timer?
+    private var observers: [NSObjectProtocol] = []
+
+    /// Live sync: while the app is active, poll the shared state every few seconds
+    /// and refetch the moment the window comes back to the front, so a change made
+    /// on the phone or the web shows up here without a reload.
+    func startSync() {
+        guard syncTimer == nil else { return }
+        let timer = Timer(timeInterval: 5, repeats: true) { _ in
+            Task { @MainActor in
+                guard NSApp.isActive, Store.shared.signedIn else { return }
+                await Store.shared.refreshQuietly()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        syncTimer = timer
+
+        let center = NotificationCenter.default
+        observers.append(center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+            Task { @MainActor in await Store.shared.refreshQuietly() }
+        })
+        observers.append(center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { _ in
+            Task { @MainActor in await Store.shared.refreshQuietly() }
+        })
+    }
+
+    func stopSync() {
+        syncTimer?.invalidate()
+        syncTimer = nil
+        observers.forEach { NotificationCenter.default.removeObserver($0) }
+        observers.removeAll()
+    }
+
+    /// A refresh that keeps the UI steady: no loading spinner, no error screen.
+    /// A failed fetch flips `offline` so the window can say it is retrying instead
+    /// of showing stale numbers as if they were current.
+    func refreshQuietly() async {
+        do {
+            let fresh = try await API.shared.state()
+            state = fresh
+            signedIn = true
+            error = nil
+            offline = false
+            lastSync = Date()
+            CaptureAgent.shared.setRunning(fresh.tasks.contains { $0.state == "doing" && ($0.capture ?? 1) != 0 })
+            BlockReminders.shared.sync(with: fresh)
+            BlockReminders.shared.markStarting(from: fresh)
+        } catch APIError.server(let code, _) where code == 401 {
+            signedIn = false
+            offline = false
+        } catch {
+            offline = true
+        }
+    }
+
+    func refresh() async {
+        loading = true
+        defer { loading = false }
+        do {
+            let fresh = try await API.shared.state()
+            state = fresh
+            signedIn = true
+            error = nil
+            offline = false
+            lastSync = Date()
+            CaptureAgent.shared.setRunning(fresh.tasks.contains { $0.state == "doing" && ($0.capture ?? 1) != 0 })
+        } catch APIError.server(let code, _) where code == 401 {
+            signedIn = false
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    func signIn() async {
+        loading = true
+        defer { loading = false }
+        do {
+            try await API.shared.login(email: email, password: password)
+            password = ""
+            await refresh()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    func start(_ task: TaskItem) async {
+        do { try await API.shared.start(task.id); await refresh() } catch { self.error = error.localizedDescription }
+    }
+
+    /// Opening the finish sheet, exactly like the web app's "Finish it".
+    func beginFinish(_ task: TaskItem) { finishSheetTask = task }
+
+    func confirmFinish(task: TaskItem, outcome: String?, minutes: Int?) async {
+        do {
+            let result = try await API.shared.finish(task.id, minutes: minutes, outcome: outcome)
+            celebrationTask = result.task
+            celebration = result.celebration
+            await refreshQuietly()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    /// Screenshots belong to the task, not the app: flipping it here changes the
+    /// running task everywhere and takes effect on the next tick, no relaunch.
+    func setCapture(_ task: TaskItem, _ on: Bool) async {
+        do {
+            try await API.shared.setCapture(task.id, on)
+            await refreshQuietly()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    // ---- week blocks ----
+    func createBlock(_ body: [String: Any]) async throws {
+        let week = try await API.shared.createBlock(body)
+        applyWeek(week)
+    }
+
+    func updateBlock(_ id: String, _ body: [String: Any]) async throws {
+        let week = try await API.shared.updateBlock(id, body)
+        applyWeek(week)
+    }
+
+    func deleteBlock(_ id: String, scope: String) async throws {
+        let week = try await API.shared.deleteBlock(id, scope: scope)
+        applyWeek(week)
+    }
+
+
+    // ---- Ask Instinct ----
+    func loadCommands() async {
+        do {
+            let list = try await API.shared.commands()
+            await MainActor.run { self.commands = list }
+        } catch {
+            await MainActor.run { self.commandError = error.localizedDescription }
+        }
+    }
+
+    /// Sends what he typed. The worker runs the commands it knows itself, so the
+    /// row often comes back already finished with a real result.
+    func sendCommand(_ text: String) async {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        do {
+            let item = try await API.shared.sendCommand(trimmed)
+            await MainActor.run {
+                self.commandError = nil
+                self.commands.insert(item, at: 0)
+            }
+            await loadCommands()
+        } catch {
+            await MainActor.run { self.commandError = error.localizedDescription }
+        }
+    }
+
+    func cancelCommand(_ id: String) async {
+        do {
+            _ = try await API.shared.cancelCommand(id)
+            await loadCommands()
+        } catch {
+            await MainActor.run { self.commandError = error.localizedDescription }
+        }
+    }
+
+    private func applyWeek(_ week: Week) {
+        if var copy = state {
+            copy.week = week
+            state = copy
+        }
+    }
+
+    func dismissCelebration() {
+        celebration = nil
+        celebrationTask = nil
+    }
+
+    func finish(_ task: TaskItem) async {
+        await confirmFinish(task: task, outcome: nil, minutes: nil)
+    }
+
+    func reopen(_ task: TaskItem) async {
+        do { try await API.shared.setState(task.id, "todo"); await refresh() } catch { self.error = error.localizedDescription }
+    }
+
+    /// The task that is running right now, if any. Focus checks only happen while
+    /// one exists.
+    var runningTaskTitle: String? {
+        state?.tasks.first { $0.state == "doing" }?.title
+    }
+
+    func projectName(_ id: String?) -> String? {
+        guard let id else { return nil }
+        return state?.projects.first { $0.id == id }.map { "\($0.emoji) \($0.name)" }
+    }
+}
