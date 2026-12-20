@@ -150,14 +150,13 @@ struct BlockCard: View {
                     .strikethrough(phase == .done, color: Theme.muted(scheme))
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
-                HStack(spacing: 6) {
+                WrapHStack(spacing: 6) {
                     Chip(text: blockWindow(block, today: today), tone: .time)
                     if let project = store.projectName(block.project_id) {
                         Chip(text: project)
                     }
                     badge
                 }
-                .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
             action
