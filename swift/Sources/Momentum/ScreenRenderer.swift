@@ -247,10 +247,17 @@ enum ScreenRenderer {
         let second = shot(hosting)
         let secondTimer = runningTimer(store)
         let secondLeft = runningBlockLeft(store)
+        // A minute later, so the coarser numbers have to move too: the block's time
+        // left is whole minutes, and it only proves itself across a minute boundary.
+        pump(58)
+        let third = shot(hosting)
+        let thirdTimer = runningTimer(store)
+        let thirdLeft = runningBlockLeft(store)
 
         if let data = first { try? data.write(to: url.appendingPathComponent("tick-1.png")) }
         if let data = second { try? data.write(to: url.appendingPathComponent("tick-2.png")) }
-        print("TICK first=\(firstTimer) second=\(secondTimer) blockLeft=\(firstLeft)/\(secondLeft) bytes=\(first?.count ?? 0)/\(second?.count ?? 0)")
+        if let data = third { try? data.write(to: url.appendingPathComponent("tick-3.png")) }
+        print("TICK first=\(firstTimer) second=\(secondTimer) third=\(thirdTimer) blockLeft=\(firstLeft)/\(secondLeft)/\(thirdLeft) bytes=\(first?.count ?? 0)/\(second?.count ?? 0)/\(third?.count ?? 0)")
         window.orderOut(nil)
     }
 
