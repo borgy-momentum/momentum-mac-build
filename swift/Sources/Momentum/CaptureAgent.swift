@@ -137,11 +137,12 @@ final class CaptureAgent: ObservableObject {
         f.dateFormat = "HHmmss"
         let file = dir.appendingPathComponent("\(f.string(from: Date())).png")
 
-        if let image = grabInProcess(),
-           let rep = NSBitmapImageRep(cgImage: image),
-           let png = rep.representation(using: .png, properties: [:]) {
-            try? png.write(to: file)
-            if let ok = sized(file) { return ok }
+        if let image = grabInProcess() {
+            let rep = NSBitmapImageRep(cgImage: image)
+            if let png = rep.representation(using: .png, properties: [:]) {
+                try? png.write(to: file)
+                if let ok = sized(file) { return ok }
+            }
         }
         return grabWithTool(into: dir)
     }
