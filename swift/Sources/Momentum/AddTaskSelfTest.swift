@@ -78,6 +78,25 @@ enum AddTaskSelfTest {
         }
         check(made != nil, "the spoken task has a real date and time", "the spoken task had no time")
 
+        // 5. The screen judgement: something else is called off task with its
+        // reason, related work on the same task is not.
+        let running = TaskItem(id: "r1", title: "Upload 3 KDP covers", state: "doing", project_id: "p1",
+                               notes: nil, minutes: nil, started_at: nil, ended_at: nil, due_at: nil, capture: 1)
+        let offTask = FocusChecker.judgeHeuristic(app: "YouTube", title: "Funny cats compilation", task: running)
+        check(!offTask.onTask, "a video site is called off task: \"\(offTask.reason)\"",
+              "a video site was counted as on task")
+        let related = FocusChecker.judgeHeuristic(app: "Safari", title: "KDP covers - Google Drive", task: running)
+        check(related.onTask, "related work on the same task is on task: \"\(related.reason)\"",
+              "related work was called off task")
+        let editor = FocusChecker.judgeHeuristic(app: "Xcode", title: "Momentum — ContentView.swift", task: running)
+        check(editor.onTask, "a work app is given the benefit of the doubt: \"\(editor.reason)\"",
+              "a work app was called off task")
+        check(FocusChecker.sensitiveReason(frontApp: "Safari", windowTitle: "Bank of America - Sign in") != nil,
+              "a banking page is refused before any capture", "a banking page would have been captured")
+        check(FocusChecker.sensitiveReason(frontApp: "Safari", windowTitle: "KDP covers - Google Drive") == nil,
+              "an ordinary page is not refused", "an ordinary page was refused")
+        FocusChecker.shared.applyForCapture(offTask, task: running)
+
         // Screens: the plus on both tabs, the sheet with the free gaps, and the
         // list holding the new task.
         shoot(RootView(initialSection: .today).environmentObject(store),

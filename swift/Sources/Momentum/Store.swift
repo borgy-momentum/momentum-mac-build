@@ -153,6 +153,12 @@ final class Store: ObservableObject {
         }
     }
 
+    /// The task that is running right now, which is what the screen is judged
+    /// against.
+    var runningTask: TaskItem? {
+        (state?.tasks ?? []).first { $0.state == "doing" }
+    }
+
     /// What the plus does, from Today and from Tasks.
     func openAddTask(title: String? = nil) {
         pendingTaskTitle = title

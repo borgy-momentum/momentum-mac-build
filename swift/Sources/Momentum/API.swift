@@ -113,6 +113,12 @@ final class API {
         _ = try await request("/api/tasks/\(id)", method: "PATCH", body: ["state": state])
     }
 
+    /// The score moves when the screen shows something else for a while. The
+    /// server decides how much, so one screenshot can never wipe it.
+    func focusPenalty(minutes: Int, reason: String) async throws {
+        _ = try await request("/api/focus", method: "POST", body: ["minutes": minutes, "reason": reason])
+    }
+
     /// Adding a task from the app itself, the same record the web writes.
     func createTask(title: String, projectId: String?, dueAt: Date?) async throws -> TaskItem {
         var b: [String: Any] = ["title": title]

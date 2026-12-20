@@ -45,6 +45,7 @@ struct RootView: View {
                             AppHeader(dark: $dark)
                             if store.offline { OfflineNote() }
                             StartingNowStrip()
+                            FocusLine()
                             switch section {
                             case .today: TodayView()
                             case .tasks: TasksView(phase: tasksPhase, project: tasksProject)
@@ -170,6 +171,31 @@ struct SignInView: View {
 }
 
 /// The web app's floating add button, bottom right.
+/// The app says what it saw, in one line, when the screen was not the task.
+struct FocusLine: View {
+    @Environment(\.colorScheme) private var scheme
+    @StateObject private var focus = FocusChecker.shared
+
+    var body: some View {
+        if let verdict = focus.lastVerdict, !verdict.onTask {
+            HStack(spacing: 8) {
+                Image(systemName: "exclamationmark.circle.fill").font(.system(size: 13, weight: .bold))
+                Text("Off task: \(verdict.reason)")
+                    .font(.system(size: 13.5, weight: .semibold))
+                Spacer(minLength: 0)
+                if focus.offTaskSeconds > 0 {
+                    Text("\(focus.offTaskSeconds / 60) min off today")
+                        .font(.system(size: 12.5, weight: .semibold)).opacity(0.85)
+                }
+            }
+            .padding(.horizontal, 14).padding(.vertical, 10)
+            .background(scheme == .dark ? Theme.hex(0x33191C) : Theme.hex(0xFFECEC))
+            .foregroundStyle(scheme == .dark ? Theme.hex(0xFF9A9A) : Theme.hex(0xD93B3B))
+            .clipShape(RoundedRectangle(cornerRadius: Theme.rMD, style: .continuous))
+        }
+    }
+}
+
 struct AddFab: View {
     @Environment(\.colorScheme) private var scheme
     var action: () -> Void = {}

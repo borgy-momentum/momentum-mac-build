@@ -230,6 +230,15 @@ final class CaptureAgent: ObservableObject {
         if let last = lastShot, Date().timeIntervalSince(last) < interval { return }
         if let failed = lastFailure, Date().timeIntervalSince(failed) < retryAfterFailure { return }
 
+        // A password field, a bank page or a card is never photographed at all.
+        let front = NSWorkspace.shared.frontmostApplication
+        if let why = FocusChecker.sensitiveReason(frontApp: front?.localizedName,
+                                                   windowTitle: front.flatMap { FocusChecker.windowTitle(for: $0.processIdentifier) }) {
+            lastError = "Skipped this capture: the screen showed \(why), which is never captured."
+            lastShot = Date()      // do not retry straight away, and do not count it as a gap
+            return
+        }
+
         let dir = todayDir
         if let file = grabOverride?(dir) ?? grab(into: dir) {
             lastShot = Date()
@@ -237,7 +246,7 @@ final class CaptureAgent: ObservableObject {
             lastFailure = nil
             lastError = nil
             refreshList()
-            Task { await FocusChecker.shared.check(shotAt: file) }
+            Task { await FocusChecker.shared.check(shotAt: file, task: Store.shared.runningTask) }
         } else {
             lastFailure = Date()
             needsPermission = !CGPreflightScreenCaptureAccess()

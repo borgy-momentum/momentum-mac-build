@@ -4,6 +4,19 @@ import SwiftUI
 /// offers are the day's real free gaps, and the mic turns a sentence into the
 /// same task he would have typed.
 
+/// One button that changes tone while it is listening; two styles cannot be
+/// chosen with a ternary, so the choice lives in a modifier.
+struct MicButtonStyle: ViewModifier {
+    var listening: Bool
+    func body(content: Content) -> some View {
+        if listening {
+            content.buttonStyle(WarnBtn(small: true))
+        } else {
+            content.buttonStyle(SoftBtn(small: true))
+        }
+    }
+}
+
 /// Everything the sheet decides, outside the view, so the same code that the mic
 /// feeds can be run and checked without a hand on the mouse.
 @MainActor
@@ -97,7 +110,7 @@ struct AddTaskView: View {
                     }
                     .font(.system(size: 13.5, weight: .bold))
                 }
-                .buttonStyle(speech.listening ? WarnBtn(small: true) : SoftBtn(small: true))
+                .modifier(MicButtonStyle(listening: speech.listening))
             }
             .padding(.top, 16)
 
