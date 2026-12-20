@@ -127,9 +127,34 @@ final class CaptureAgent: ObservableObject {
     }
 
     /// A real grab decides whether capture works, never the permission flag.
+    /// The app grabs the screen itself first, because that uses the grant the app
+    /// holds; the command-line tool is only a fallback for the rare machine where
+    /// the in-process grab returns nothing.
     @discardableResult
     func grab(into dir: URL) -> URL? {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let f = DateFormatter()
+        f.dateFormat = "HHmmss"
+        let file = dir.appendingPathComponent("\(f.string(from: Date())).png")
+
+        if let image = grabInProcess(),
+           let rep = NSBitmapImageRep(cgImage: image),
+           let png = rep.representation(using: .png, properties: [:]) {
+            try? png.write(to: file)
+            if let ok = sized(file) { return ok }
+        }
+        return grabWithTool(into: dir)
+    }
+
+    /// The screen as this app sees it. No permission means no image, which is
+    /// exactly why the permission is checked before a grab is attempted.
+    private func grabInProcess() -> CGImage? {
+        let bounds = CGDisplayBounds(CGMainDisplayID())
+        guard !bounds.isEmpty else { return nil }
+        return CGWindowListCreateImage(bounds, .optionOnScreenOnly, kCGNullWindowID, [.bestResolution])
+    }
+
+    private func grabWithTool(into dir: URL) -> URL? {
         let f = DateFormatter()
         f.dateFormat = "HHmmss"
         let file = dir.appendingPathComponent("\(f.string(from: Date())).png")
@@ -137,6 +162,11 @@ final class CaptureAgent: ObservableObject {
         p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
         p.arguments = ["-x", "-t", "png", file.path]
         do { try p.run(); p.waitUntilExit() } catch { return nil }
+        return sized(file)
+    }
+
+    /// A file that is too small is a refusal, not a screenshot.
+    private func sized(_ file: URL) -> URL? {
         let attrs = try? FileManager.default.attributesOfItem(atPath: file.path)
         let size = (attrs?[.size] as? Int) ?? 0
         guard size > 5000 else {
