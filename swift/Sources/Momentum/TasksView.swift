@@ -5,30 +5,43 @@ import SwiftUI
 struct TasksView: View {
     @EnvironmentObject private var store: Store
     @Environment(\.colorScheme) private var scheme
-    @State private var filter = "open"
+    /// Two filters, like the web: which state a row is in, and which category it
+    /// belongs to. Keeping them separate is what makes the chip that is lit match
+    /// the rows underneath it, whichever chip he taps.
+    @State private var phase = "open"
+    @State private var project: String?
+
+    /// The captures open the page with a category already chosen; the app itself
+    /// always starts on To do with no category.
+    init(phase: String = "open", project: String? = nil) {
+        _phase = State(initialValue: phase)
+        _project = State(initialValue: project)
+    }
 
     private var filtered: [TaskItem] {
-        let all = store.state?.tasks ?? []
-        switch filter {
-        case "doing": return all.filter { $0.state == "doing" }
-        case "done": return all.filter { $0.state == "done" }
-        case "all": return all
-        default: return all.filter { $0.state == "todo" }
+        var all = store.state?.tasks ?? []
+        switch phase {
+        case "doing": all = all.filter { $0.state == "doing" }
+        case "done": all = all.filter { $0.state == "done" }
+        case "all": break
+        default: all = all.filter { $0.state == "todo" }
         }
+        // A category shows exactly its own work. A task with no category, or one
+        // whose project no longer exists, can only ever match under Everything.
+        if let project { all = all.filter { $0.project_id == project } }
+        return all
     }
 
     private var projects: [Project] { store.state?.projects ?? [] }
 
     private var today: String { store.state?.stats.today ?? "" }
-    private var projectFilter: String? { filter.hasPrefix("p:") ? String(filter.dropFirst(2)) : nil }
-    private var phaseFilter: String { projectFilter == nil ? filter : "open" }
 
     /// Blocks are the plan he actually looks at, so they belong in this list too,
     /// one row per recurring block: its next occurrence, not all seven days.
     private var blocks: [PlanBlock] {
         var list = nextOccurrences(store.state?.week?.blocks ?? [], today: today,
-                                   keepDone: phaseFilter == "done" || phaseFilter == "all")
-        switch phaseFilter {
+                                   keepDone: phase == "done" || phase == "all")
+        switch phase {
         case "doing":
             list = list.filter { blockPhase($0, today: today) == .running }
         case "done":
@@ -37,12 +50,12 @@ struct TasksView: View {
             break
         default:
             list = list.filter {
-                let phase = blockPhase($0, today: today)
-                return phase == .planned || phase == .running || phase == .past
+                let st = blockPhase($0, today: today)
+                return st == .planned || st == .running || st == .past
             }
         }
-        if let projectFilter {
-            list = list.filter { $0.project_id == projectFilter }
+        if let project {
+            list = list.filter { $0.project_id == project }
         }
         return list
     }
@@ -67,40 +80,56 @@ struct TasksView: View {
         }
     }
 
+    /// One row that scrolls sideways instead of squeezing: a label never breaks
+    /// across two lines, however many categories he has.
     private var chips: some View {
-        HStack(spacing: 8) {
-            chip("To do", "open")
-            chip("Doing", "doing")
-            chip("Done", "done")
-            chip("Everything", "all")
-            ForEach(projects) { project in
-                Button {
-                    filter = "p:" + project.id
-                } label: {
-                    Text("\(project.emoji) \(project.name)")
-                        .font(.system(size: 12.5, weight: .bold))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(filter == "p:" + project.id ? Theme.accent(scheme) : Theme.card(scheme))
-                        .foregroundStyle(filter == "p:" + project.id ? .white : Theme.text2(scheme))
-                        .clipShape(Capsule())
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                chip("To do", "open")
+                chip("Doing", "doing")
+                chip("Done", "done")
+                chip("Everything", "all")
+                ForEach(projects) { item in
+                    projectChip(item)
                 }
-                .buttonStyle(.plain)
             }
-            Spacer(minLength: 0)
+            .padding(.vertical, 2)
+            .padding(.trailing, 24)
         }
     }
 
     private func chip(_ label: String, _ value: String) -> some View {
-        Button {
-            filter = value
+        let on = phase == value
+        return Button {
+            phase = value
+            project = nil          // a state chip means the whole list, like the web
         } label: {
             Text(label)
                 .font(.system(size: 12.5, weight: .bold))
+                .lineLimit(1)
+                .fixedSize()
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
-                .background(filter == value ? Theme.accent(scheme) : Theme.card(scheme))
-                .foregroundStyle(filter == value ? .white : Theme.text2(scheme))
+                .background(on ? Theme.accent(scheme) : Theme.card(scheme))
+                .foregroundStyle(on ? .white : Theme.text2(scheme))
+                .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func projectChip(_ item: Project) -> some View {
+        let on = project == item.id
+        return Button {
+            project = on ? nil : item.id   // tap again to go back to everything
+        } label: {
+            Text("\(item.emoji) \(item.name)")
+                .font(.system(size: 12.5, weight: .bold))
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(on ? Theme.accent(scheme) : Theme.card(scheme))
+                .foregroundStyle(on ? .white : Theme.text2(scheme))
                 .clipShape(Capsule())
         }
         .buttonStyle(.plain)

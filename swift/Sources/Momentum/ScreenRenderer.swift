@@ -83,7 +83,10 @@ enum ScreenRenderer {
                 TaskItem(id: "t2", title: "Upload 3 KDP covers", state: "todo", project_id: "p1", notes: nil, minutes: nil, started_at: nil, ended_at: nil, due_at: nil, capture: nil),
                 TaskItem(id: "t3", title: "Download the daily merch file", state: "todo", project_id: "p2", notes: nil, minutes: nil, started_at: nil, ended_at: nil, due_at: nil, capture: nil),
                 TaskItem(id: "t4", title: "Edit the reel captions", state: "todo", project_id: "p3", notes: nil, minutes: nil, started_at: nil, ended_at: nil, due_at: nil, capture: nil),
-                TaskItem(id: "t5", title: "Plan next week's blocks", state: "done", project_id: nil, notes: nil, minutes: 25, started_at: nil, ended_at: nil, due_at: nil, capture: nil)
+                TaskItem(id: "t5", title: "Plan next week's blocks", state: "done", project_id: nil, notes: nil, minutes: 25, started_at: nil, ended_at: nil, due_at: nil, capture: nil),
+                // No category at all: it has to stay visible under Everything and
+                // must never show up under a category it does not belong to.
+                TaskItem(id: "t6", title: "Sort the inbox", state: "todo", project_id: nil, notes: nil, minutes: nil, started_at: nil, ended_at: nil, due_at: nil, capture: nil)
             ],
             projects: [
                 Project(id: "p1", name: "KDP", emoji: "📚", color: "#FF6B2C"),
@@ -208,6 +211,21 @@ enum ScreenRenderer {
         .frame(width: 1280, height: 800)
         snapshot(newSheet, size: NSSize(width: 1280, height: 800),
                  to: url.appendingPathComponent("block-sheet-new-1280-dark.png"))
+
+        // Tasks with a category chosen: the chip that is lit has to match the rows.
+        let taskVariants: [(String, String?, Double)] = [
+            ("tasks-everything", nil, 1280),
+            ("tasks-kdp", "p1", 1280),
+            ("tasks-kdp-narrow", "p1", 1024)
+        ]
+        for (name, project, width) in taskVariants {
+            let view = RootView(initialSection: .tasks, tasksPhase: "open", tasksProject: project)
+                .environmentObject(store)
+                .environment(\.colorScheme, .light)
+                .frame(width: width, height: 800)
+            snapshot(view, size: NSSize(width: width, height: 800),
+                     to: url.appendingPathComponent("\(name).png"))
+        }
 
         // the stopwatch, twice, six seconds apart: it has to move on its own
         captureTick(store, to: url)

@@ -26,8 +26,13 @@ struct RootView: View {
     @State private var section: Section
     @State private var dark = false
 
-    init(initialSection: Section = .today) {
+    private var tasksPhase: String
+    private var tasksProject: String?
+
+    init(initialSection: Section = .today, tasksPhase: String = "open", tasksProject: String? = nil) {
         _section = State(initialValue: initialSection)
+        self.tasksPhase = tasksPhase
+        self.tasksProject = tasksProject
     }
 
     var body: some View {
@@ -42,7 +47,7 @@ struct RootView: View {
                             StartingNowStrip()
                             switch section {
                             case .today: TodayView()
-                            case .tasks: TasksView()
+                            case .tasks: TasksView(phase: tasksPhase, project: tasksProject)
                             case .week: WeekView()
                             case .log: LogView()
                             case .shots: ScreenshotsView()
