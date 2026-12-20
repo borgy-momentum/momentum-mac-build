@@ -100,7 +100,13 @@ enum AddTaskSelfTest {
         if let data = try? Data(contentsOf: url.appendingPathComponent("add-plus-today.png")) {
             try? data.write(to: probeFile)
         }
-        let judged = await judgeOnce(shot: probeFile, task: running)
+        var judged: FocusVerdict?
+        Task { @MainActor in
+            await FocusChecker.shared.check(shotAt: probeFile, task: running)
+            judged = FocusChecker.shared.lastVerdict
+        }
+        let deadline = Date().addingTimeInterval(8)
+        while judged == nil && Date() < deadline { pump(0.2) }
         check(judged != nil, "the screen judge ran on a real file and returned a verdict",
               "the screen judge returned nothing")
         // And the voice view itself, since that is where the speech framework is used.
@@ -146,11 +152,6 @@ enum AddTaskSelfTest {
 
         print(failures == 0 ? "ADD RESULT PASS" : "ADD RESULT FAIL (\(failures))")
         return failures == 0 ? 0 : 1
-    }
-
-    private static func judgeOnce(shot: URL, task: TaskItem) async -> FocusVerdict? {
-        await FocusChecker.shared.check(shotAt: shot, task: task)
-        return FocusChecker.shared.lastVerdict
     }
 
     private static func pump(_ seconds: Double) {
