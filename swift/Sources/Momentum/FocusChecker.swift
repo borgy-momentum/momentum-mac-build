@@ -85,7 +85,7 @@ final class FocusChecker: ObservableObject {
 
         // The task's own words on the screen: that is the work, whatever the app.
         if !words.isEmpty, words.contains(where: { hay.contains($0) }) {
-            return FocusVerdict(onTask: true, reason: "\(appName) is showing \(task.title.lowercased())", app: appName)
+            return FocusVerdict(onTask: true, reason: "\(appName), on this task", app: appName)
         }
         // A work tool with nothing to contradict it gets the benefit of the doubt.
         if FocusChecker.workApps.contains(where: { appName.lowercased().contains($0) }) {
@@ -93,7 +93,7 @@ final class FocusChecker: ObservableObject {
         }
         // Only an app that is plainly something else, with no link to the task,
         // is called off task.
-        return FocusVerdict(onTask: false, reason: "\(appName) is not \(task.title.lowercased())", app: appName)
+        return FocusVerdict(onTask: false, reason: "\(appName), not \"\(task.title)\"", app: appName)
     }
 
     /// Used by the self-test to put a verdict on screen without a live screen.
