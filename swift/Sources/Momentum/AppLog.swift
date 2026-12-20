@@ -4,7 +4,7 @@ import Foundation
 /// A plain log the app writes itself, so a crash on his Mac leaves something to
 /// read instead of only a dialog. One file, appended, rotated by size.
 enum AppLog {
-    static let directory = FileManager.default.homeDirectoryForCurrentUser
+    static let directory = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
         .appendingPathComponent("Library/Logs/Momentum", isDirectory: true)
     static let file = directory.appendingPathComponent("momentum.log")
 

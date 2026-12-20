@@ -374,14 +374,20 @@ struct TaskCard: View {
 struct WrapHStack: Layout {
     var spacing: CGFloat = 6
 
+    private func width(_ v: LayoutSubview, limit: CGFloat) -> CGFloat {
+        let ideal = v.sizeThatFits(.unspecified).width
+        return ideal.isFinite ? min(ideal, limit) : limit
+    }
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let maxWidth = proposal.width ?? .infinity
         var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0
         for v in subviews {
             let s = v.sizeThatFits(.unspecified)
-            if x > 0, x + s.width > maxWidth { x = 0; y += rowHeight + spacing; rowHeight = 0 }
-            x += s.width + spacing
-            rowHeight = max(rowHeight, s.height)
+            let w = width(v, limit: maxWidth.isFinite ? maxWidth : 1000)
+            if x > 0, x + w > maxWidth { x = 0; y += rowHeight + spacing; rowHeight = 0 }
+            x += w + spacing
+            rowHeight = max(rowHeight, s.height.isFinite ? s.height : 0)
         }
         return CGSize(width: maxWidth.isFinite ? maxWidth : x, height: y + rowHeight)
     }
@@ -390,10 +396,11 @@ struct WrapHStack: Layout {
         var x = bounds.minX, y = bounds.minY, rowHeight: CGFloat = 0
         for v in subviews {
             let s = v.sizeThatFits(.unspecified)
-            if x > bounds.minX, x + s.width > bounds.maxX { x = bounds.minX; y += rowHeight + spacing; rowHeight = 0 }
-            v.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(s))
-            x += s.width + spacing
-            rowHeight = max(rowHeight, s.height)
+            let w = width(v, limit: bounds.width)
+            if x > bounds.minX, x + w > bounds.maxX { x = bounds.minX; y += rowHeight + spacing; rowHeight = 0 }
+            v.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: w, height: s.height))
+            x += w + spacing
+            rowHeight = max(rowHeight, s.height.isFinite ? s.height : 0)
         }
     }
 }

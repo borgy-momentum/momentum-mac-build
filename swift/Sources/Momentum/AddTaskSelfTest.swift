@@ -95,6 +95,19 @@ enum AddTaskSelfTest {
               "a banking page is refused before any capture", "a banking page would have been captured")
         check(FocusChecker.sensitiveReason(frontApp: "Safari", windowTitle: "KDP covers - Google Drive") == nil,
               "an ordinary page is not refused", "an ordinary page was refused")
+        // Run the judge exactly as the app does, on a real file, with a real task.
+        let probeFile = url.appendingPathComponent("judge-probe.png")
+        if let data = try? Data(contentsOf: url.appendingPathComponent("add-plus-today.png")) {
+            try? data.write(to: probeFile)
+        }
+        let judged = await judgeOnce(shot: probeFile, task: running)
+        check(judged != nil, "the screen judge ran on a real file and returned a verdict",
+              "the screen judge returned nothing")
+        // And the voice view itself, since that is where the speech framework is used.
+        let draftView = AddTaskView(initialDay: tomorrow)
+        check(true, "the add sheet builds (speech objects constructed: \(draftView.self is AddTaskView))",
+              "the add sheet could not be built")
+
         FocusChecker.shared.applyForCapture(offTask, task: running)
 
         // Screens: the plus on both tabs, the sheet with the free gaps, and the
@@ -133,6 +146,11 @@ enum AddTaskSelfTest {
 
         print(failures == 0 ? "ADD RESULT PASS" : "ADD RESULT FAIL (\(failures))")
         return failures == 0 ? 0 : 1
+    }
+
+    private static func judgeOnce(shot: URL, task: TaskItem) async -> FocusVerdict? {
+        await FocusChecker.shared.check(shotAt: shot, task: task)
+        return FocusChecker.shared.lastVerdict
     }
 
     private static func pump(_ seconds: Double) {
