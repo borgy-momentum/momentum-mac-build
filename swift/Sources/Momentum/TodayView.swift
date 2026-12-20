@@ -124,10 +124,13 @@ struct TodayView: View {
         return project
     }
 
+    /// The stopwatch. It is computed from the app clock, which is republished every
+    /// second, so this string is rebuilt on each tick and the digits move by
+    /// themselves while a task is running.
     private func timer(_ task: TaskItem) -> String {
         var seconds = (task.minutes ?? 0) * 60
         if let started = task.started_at, let date = iso(started) {
-            seconds = max(seconds, Int(Date().timeIntervalSince(date)))
+            seconds = max(seconds, Int(store.now.timeIntervalSince(date)))
         }
         return String(format: "%d:%02d", seconds / 60, seconds % 60)
     }

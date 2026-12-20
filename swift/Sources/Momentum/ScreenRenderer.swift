@@ -98,6 +98,9 @@ enum ScreenRenderer {
                         done_minutes: 25, days_left: 7),
             stats: Stats(done_today: 1, minutes_today: 50, open_count: 4, doing_count: 1, today: Sample.today)
         )
+        // Captures run on a live clock, same as the app: the stopwatch in the shots
+        // is the real one, ticking.
+        store.startClock()
         store.commands = [
             CommandItem(id: "c1", text: "fix my day", status: "done",
                         result: "Fixed your day: 4 tasks.\n- Write the launch email: today 10:00-10:45\n- Upload 3 KDP covers: today 10:45-11:30\n- Download the daily merch file: today 11:30-12:15",
@@ -206,6 +209,9 @@ enum ScreenRenderer {
         snapshot(newSheet, size: NSSize(width: 1280, height: 800),
                  to: url.appendingPathComponent("block-sheet-new-1280-dark.png"))
 
+        // the stopwatch, twice, six seconds apart: it has to move on its own
+        captureTick(store, to: url)
+
         let dark = RootView(initialSection: .today)
             .environmentObject(store)
             .environment(\.colorScheme, .dark)
@@ -214,6 +220,67 @@ enum ScreenRenderer {
                  to: url.appendingPathComponent("today-1280-dark.png"))
 
         exit(0)
+    }
+
+    /// The same hosted screen, twice, six seconds apart, with the clock running.
+    /// One window, one store, one started task: if the stopwatch were frozen both
+    /// shots would carry identical digits. This is the proof that it ticks by itself.
+    static func captureTick(_ store: Store, to url: URL) {
+        let size = NSSize(width: 1280, height: 800)
+        let view = RootView(initialSection: .today)
+            .environmentObject(store)
+            .environment(\.colorScheme, .light)
+            .frame(width: size.width, height: size.height)
+        let hosting = NSHostingView(rootView: view)
+        hosting.frame = NSRect(origin: .zero, size: size)
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = hosting
+        window.setFrame(NSRect(origin: .zero, size: size), display: true)
+        window.orderFrontRegardless()
+        pump(1.2)
+
+        let first = shot(hosting)
+        let firstTimer = runningTimer(store)
+        let firstLeft = runningBlockLeft(store)
+        pump(6.5)
+        let second = shot(hosting)
+        let secondTimer = runningTimer(store)
+        let secondLeft = runningBlockLeft(store)
+
+        if let data = first { try? data.write(to: url.appendingPathComponent("tick-1.png")) }
+        if let data = second { try? data.write(to: url.appendingPathComponent("tick-2.png")) }
+        print("TICK first=\(firstTimer) second=\(secondTimer) blockLeft=\(firstLeft)/\(secondLeft) bytes=\(first?.count ?? 0)/\(second?.count ?? 0)")
+        window.orderOut(nil)
+    }
+
+    /// The stopwatch text Today shows, computed the same way the view does.
+    private static func runningTimer(_ store: Store) -> String {
+        guard let task = (store.state?.tasks ?? []).first(where: { $0.state == "doing" }),
+              let started = task.started_at, let date = iso(started) else { return "-" }
+        let seconds = max((task.minutes ?? 0) * 60, Int(store.now.timeIntervalSince(date)))
+        return String(format: "%d:%02d", seconds / 60, seconds % 60)
+    }
+
+    /// How long the running block has left, the number under RUNNING NOW.
+    private static func runningBlockLeft(_ store: Store) -> String {
+        let today = store.state?.stats.today ?? ""
+        guard let block = (store.state?.week?.blocks ?? []).first(where: {
+            blockPhase($0, today: today, now: clockMinutes(store.now)) == .running
+        }), let end = blockMins(block.end_time) else { return "-" }
+        return minutesLabel(end - clockMinutes(store.now))
+    }
+
+    private static func pump(_ seconds: Double) {
+        RunLoop.main.run(until: Date().addingTimeInterval(seconds))
+    }
+
+    private static func shot(_ view: NSView) -> Data? {
+        view.layoutSubtreeIfNeeded()
+        view.displayIfNeeded()
+        guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        return rep.representation(using: .png, properties: [:])
     }
 
     private static func snapshot<V: View>(_ view: V, size: NSSize, to url: URL) {

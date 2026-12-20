@@ -20,6 +20,14 @@ final class Store: ObservableObject {
     @Published var celebrationTask: TaskItem?
     @Published var lastSync: Date?
 
+    /// The app's own clock, republished every second while it runs. Anything on
+    /// screen that is derived from the time of day (the running task's stopwatch,
+    /// how long a block has left, a block turning from planned to running) reads
+    /// this instead of asking Date() once and freezing there: publishing it redraws
+    /// those views, so the numbers move on their own without any navigation.
+    @Published var now = Date()
+
+    private var clockTimer: Timer?
     private var syncTimer: Timer?
     private var observers: [NSObjectProtocol] = []
 
@@ -36,6 +44,7 @@ final class Store: ObservableObject {
         }
         RunLoop.main.add(timer, forMode: .common)
         syncTimer = timer
+        startClock()
 
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
@@ -44,6 +53,23 @@ final class Store: ObservableObject {
         observers.append(center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { _ in
             Task { @MainActor in await Store.shared.refreshQuietly() }
         })
+    }
+
+    /// One tick a second, for as long as the app is open. A repeating Timer on the
+    /// main run loop in .common mode keeps firing while the window is being resized
+    /// or a menu is open, so the stopwatch never stalls behind a drag.
+    func startClock() {
+        guard clockTimer == nil else { return }
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.now = Date() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        clockTimer = timer
+    }
+
+    func stopClock() {
+        clockTimer?.invalidate()
+        clockTimer = nil
     }
 
     func stopSync() {

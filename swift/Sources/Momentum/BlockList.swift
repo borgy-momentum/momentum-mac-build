@@ -27,6 +27,8 @@ func minutesLabel(_ mins: Int) -> String {
 }
 
 /// done and missed come from the server; running and past come from the clock.
+/// The clock is the Store's per-second `now`, so a view that reads these phases is
+/// redrawn every second and a block starts or ends on screen at the minute it does.
 func blockPhase(_ block: PlanBlock, today: String, now: Int = clockMinutes()) -> BlockPhase {
     if block.status == "done" || block.result == "done" { return .done }
     if block.result == "missed" { return .missed }
@@ -210,7 +212,7 @@ struct BlockNowCard: View {
 
     var body: some View {
         let end = blockMins(block.end_time)
-        let left = end.map { $0 - clockMinutes() } ?? 0
+        let left = end.map { $0 - clockMinutes(store.now) } ?? 0
         HStack(spacing: 0) {
             Rectangle().fill(Theme.success).frame(width: 5)
             VStack(alignment: .leading, spacing: 0) {
