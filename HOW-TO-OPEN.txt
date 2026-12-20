@@ -15,12 +15,14 @@ Momentum for Mac
    Recording and Notification permission, because the builds are ad-hoc signed
    rather than signed with one stable certificate.
 
-3. Screen Recording. The app never opens System Settings on its own and never
-   asks twice. Turn it on once here:
+3. Screen Recording. The first time you start a task with captures on, macOS
+   asks once whether Momentum may record the screen. Allow it. If that prompt
+   was dismissed, turn it on here:
        System Settings > Privacy & Security > Screen Recording > Momentum
-   Until it is on, the app simply does not capture, and it says so in a small
-   note at the bottom of its window. The moment you switch it on, the next
-   capture cycle picks it up; no relaunch needed.
+   then quit and reopen Momentum, because macOS only applies the change to a
+   fresh launch. Until it is on, the app does not capture, and it says so
+   plainly: the running card shows "Screen Recording off" and the Screenshots
+   page gives the one step to fix it.
 
 4. Sign in with your Momentum account. The window is the live app, laid out for
    a laptop screen: sidebar on the left, cards in columns.

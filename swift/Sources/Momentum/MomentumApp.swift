@@ -13,6 +13,9 @@ struct MomentumApp: App {
             MainActor.assumeIsolated { ScreenRenderer.capture(to: args[i + 1]) }
             exit(0)
         }
+        if let i = args.firstIndex(of: "--capture-selftest"), i + 1 < args.count {
+            MainActor.assumeIsolated { exit(CaptureSelfTest.run(to: args[i + 1])) }
+        }
     }
 
     var body: some Scene {
@@ -21,6 +24,10 @@ struct MomentumApp: App {
                 .environmentObject(store)
                 .frame(minWidth: 1024, minHeight: 680)
                 .task {
+                    // The capture clock belongs to the app, not to a screen: it
+                    // starts here so a running task is captured whichever tab is
+                    // open, with the window behind another app or closed.
+                    CaptureAgent.shared.start()
                     await store.refresh()
                     store.startSync()
                     await UpdateCheck.shared.check()

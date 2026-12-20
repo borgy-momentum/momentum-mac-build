@@ -3,6 +3,8 @@ import SwiftUI
 struct TodayView: View {
     @EnvironmentObject private var store: Store
     @Environment(\.colorScheme) private var scheme
+    /// Observed, so the capture pill flips the moment the permission does.
+    @StateObject private var capture = CaptureAgent.shared
 
     private var doing: [TaskItem] { (store.state?.tasks ?? []).filter { $0.state == "doing" } }
     private var doneToday: [LogEntry] { Array((store.state?.log ?? []).prefix(4)) }
@@ -57,10 +59,11 @@ struct TodayView: View {
             NowCard(title: task.title,
                     meta: meta(task),
                     timer: timer(task),
-                    captures: (task.capture ?? 1) != 0,
+                    capture: capture.state(for: task),
                     onFinish: { store.beginFinish(task) },
                     onPause: { Task { await store.reopen(task) } },
-                    onToggleCapture: { Task { await store.setCapture(task, (task.capture ?? 1) == 0) } })
+                    onToggleCapture: { Task { await store.setCapture(task, (task.capture ?? 1) == 0) } },
+                    onFixPermission: { capture.openSettings() })
         }
 
         ForEach(runningBlocks) { block in

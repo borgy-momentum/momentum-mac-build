@@ -62,6 +62,13 @@ jobs:
           swift/.build/Momentum.app/Contents/MacOS/Momentum --capture-screens "$PWD/dist/screens" | tee dist/capture.txt || true
           ls -la dist/screens || true
 
+      - name: Capture self-test - a running task, a capture that lands
+        run: |
+          set -o pipefail
+          mkdir -p dist
+          swift/.build/Momentum.app/Contents/MacOS/Momentum --capture-selftest "$PWD/dist/selftest" | tee dist/selftest.txt
+          ls -la dist/selftest || true
+
       - name: Package
         run: |
           set -e

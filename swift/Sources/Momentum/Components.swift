@@ -48,6 +48,23 @@ struct SoftBtn: ButtonStyle {
     }
 }
 
+/// The state where the app cannot do what the pill says: amber, so it reads as
+/// a thing to fix rather than a setting that is working.
+struct WarnBtn: ButtonStyle {
+    @Environment(\.colorScheme) private var scheme
+    var small = true
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: small ? 14 : 15.5, weight: .bold))
+            .padding(.horizontal, small ? 16 : 20)
+            .padding(.vertical, small ? 10 : 14)
+            .background(scheme == .dark ? Theme.hex(0x2C2312) : Theme.hex(0xFFF4E0))
+            .foregroundStyle(scheme == .dark ? Theme.hex(0xFFC65C) : Theme.hex(0xB47400))
+            .clipShape(Capsule())
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+    }
+}
+
 /// The climb icon, loaded from the bundle so it shows even when the process
 /// isn't launched by LaunchServices (CI captures, `swift run`).
 func appIcon() -> NSImage? {
@@ -209,10 +226,13 @@ struct NowCard: View {
     var title: String
     var meta: String
     var timer: String
-    var captures: Bool
+    /// What the capture pill may say. It is never "Captures on" unless a shot
+    /// would really land.
+    var capture: CaptureState
     var onFinish: () -> Void
     var onPause: () -> Void
     var onToggleCapture: () -> Void
+    var onFixPermission: () -> Void
 
     var body: some View {
         HStack(spacing: 0) {
@@ -242,19 +262,7 @@ struct NowCard: View {
                 HStack(spacing: 8) {
                     Button("Finish it", action: onFinish).buttonStyle(FilledBtn(small: true))
                     Button("Pause", action: onPause).buttonStyle(GhostBtn(small: true))
-                    Button {
-                        onToggleCapture()
-                    } label: {
-                        HStack(spacing: 7) {
-                            Image(systemName: captures ? "camera.fill" : "camera")
-                                .font(.system(size: 12, weight: .bold))
-                            Text(captures ? "Captures on" : "Captures off")
-                        }
-                    }
-                    .buttonStyle(SoftBtn(small: true))
-                    .help(captures
-                          ? "This task is taking a screenshot every 30 minutes on the Mac. Tap to stop it for this task."
-                          : "No screenshots are being taken for this task. Tap to turn them on.")
+                    capturePill
                 }
                 .padding(.top, 14)
             }
@@ -266,6 +274,30 @@ struct NowCard: View {
         .background(Theme.card(scheme))
         .clipShape(RoundedRectangle(cornerRadius: Theme.rLG, style: .continuous))
         .shadow(color: Theme.hex(0x10204A).opacity(0.08), radius: 15, x: 0, y: 8)
+    }
+
+    @ViewBuilder private var capturePill: some View {
+        switch capture {
+        case .on:
+            Button { onToggleCapture() } label: { label("camera.fill", "Captures on") }
+                .buttonStyle(SoftBtn(small: true))
+                .help("This task is taking a screenshot every 30 minutes on the Mac. Click to stop it for this task.")
+        case .off:
+            Button { onToggleCapture() } label: { label("camera", "Captures off") }
+                .buttonStyle(SoftBtn(small: true))
+                .help("No screenshots are being taken for this task. Click to turn them on.")
+        case .blocked:
+            Button { onFixPermission() } label: { label("exclamationmark.triangle.fill", "Screen Recording off") }
+                .buttonStyle(WarnBtn(small: true))
+                .help("macOS is not allowing screenshots, so nothing is being saved. Click to open Screen Recording, then quit and reopen Momentum.")
+        }
+    }
+
+    private func label(_ icon: String, _ text: String) -> some View {
+        HStack(spacing: 7) {
+            Image(systemName: icon).font(.system(size: 12, weight: .bold))
+            Text(text)
+        }
     }
 }
 
