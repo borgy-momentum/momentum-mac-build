@@ -200,8 +200,25 @@ struct WeekView: View {
         .card()
     }
 
+    /// Tasks that belong to a day: the ones with a time on it, plus the ones he
+    /// made for that day without a time. A task created anywhere lands here.
+    private func tasks(on day: String) -> [TaskItem] {
+        (store.state?.tasks ?? [])
+            .filter { t in
+                guard t.state != "done", let due = t.due_at, let date = iso(due) else { return false }
+                return Sample.dayFormatter.string(from: date) == day
+            }
+            .sorted { ($0.due_at ?? "") < ($1.due_at ?? "") }
+    }
+
+    /// Nothing chosen for them yet, so they sit with today rather than vanishing.
+    private var undatedTasks: [TaskItem] {
+        (store.state?.tasks ?? []).filter { $0.state != "done" && $0.due_at == nil }
+    }
+
     private func dayCard(_ day: String) -> some View {
         let dayBlocks = blocks.filter { $0.day == day }
+        let dayTasks = tasks(on: day)
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(dayLabel(day))
@@ -209,7 +226,7 @@ struct WeekView: View {
                     .tracking(0.6)
                     .foregroundStyle(Theme.muted(scheme))
                 Spacer(minLength: 0)
-                Text(dayBlocks.isEmpty ? "nothing planned" : "\(dayBlocks.count) block\(dayBlocks.count == 1 ? "" : "s") · \(totalHours(dayBlocks))")
+                Text(summary(dayBlocks, dayTasks))
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.muted(scheme))
             }
@@ -250,6 +267,10 @@ struct WeekView: View {
                 }
                 .buttonStyle(.plain)
             }
+            ForEach(dayTasks) { task in weekTaskRow(task) }
+            if day == (store.state?.stats.today ?? "") {
+                ForEach(undatedTasks) { task in weekTaskRow(task) }
+            }
             Button("+ Add block") { sheet = BlockTarget(day: day, block: nil) }
                 .buttonStyle(.plain)
                 .font(.system(size: 13, weight: .bold))
@@ -277,6 +298,44 @@ struct WeekView: View {
         if days.isEmpty { return "↻ Repeats" }
         if days.count == 7 { return "↻ Daily" }
         return "↻ " + days.map { names[$0] }.joined(separator: " ")
+    }
+
+    private func summary(_ dayBlocks: [PlanBlock], _ dayTasks: [TaskItem]) -> String {
+        var parts: [String] = []
+        if !dayBlocks.isEmpty { parts.append("\(dayBlocks.count) block\(dayBlocks.count == 1 ? "" : "s") · \(totalHours(dayBlocks))") }
+        if !dayTasks.isEmpty { parts.append("\(dayTasks.count) task\(dayTasks.count == 1 ? "" : "s")") }
+        return parts.isEmpty ? "nothing planned" : parts.joined(separator: " · ")
+    }
+
+    private func weekTaskRow(_ task: TaskItem) -> some View {
+        HStack(spacing: 10) {
+            Circle().strokeBorder(Theme.line(scheme), lineWidth: 2).frame(width: 11, height: 11)
+            Text(taskTimeLabel(task))
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(Theme.muted(scheme))
+                .lineLimit(1)
+                .fixedSize()
+            Text(task.title)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(Theme.text(scheme))
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .layoutPriority(1)
+            Spacer(minLength: 6)
+            if let name = store.projectName(task.project_id) {
+                Text(name)
+                    .font(.system(size: 11.5, weight: .bold))
+                    .padding(.horizontal, 9).padding(.vertical, 4)
+                    .background(Theme.card2(scheme))
+                    .foregroundStyle(Theme.text2(scheme))
+                    .clipShape(Capsule())
+                    .fixedSize()
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 9)
+        .background(Theme.card2(scheme))
+        .clipShape(RoundedRectangle(cornerRadius: Theme.rSM, style: .continuous))
     }
 
     private func dayLabel(_ day: String) -> String {

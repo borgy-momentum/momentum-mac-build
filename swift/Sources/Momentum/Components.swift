@@ -327,7 +327,7 @@ struct TaskCard: View {
                     categoryMenu
                     // A task with a time says so, wherever it was created from.
                     if let due = task.due_at, let date = iso(due) {
-                        Chip(text: date.formatted(date: .omitted, time: .shortened), tone: .time)
+                        Chip(text: taskTimeLabel(task), tone: .time)
                     }
                 }
             }
@@ -425,6 +425,15 @@ struct WrapHStack: Layout {
             rowHeight = max(rowHeight, s.height.isFinite ? s.height : 0)
         }
     }
+}
+
+/// A task's time, as he would say it. A task given a day but no time is stored at
+/// the end of that day, and is shown as "any time" rather than 23:59.
+func taskTimeLabel(_ task: TaskItem) -> String {
+    guard let due = task.due_at, let date = iso(due) else { return "any time" }
+    let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+    if parts.hour == 23 && parts.minute == 59 { return "any time" }
+    return date.formatted(date: .omitted, time: .shortened)
 }
 
 struct Chip: View {

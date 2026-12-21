@@ -116,6 +116,36 @@ enum AddTaskSelfTest {
 
         FocusChecker.shared.applyForCapture(offTask, task: running)
 
+        // 6. A task made from Today for a day in this week lands in Week on that
+        // day, and a task with no time keeps its day instead of vanishing.
+        let isoF = ISO8601DateFormatter()
+        isoF.formatOptions = [.withInternetDateTime]
+        let twoDays = Calendar.current.date(byAdding: .day, value: 2,
+                                            to: Calendar.current.startOfDay(for: store.now))!
+        let weekDraft = AddTaskDraft()
+        weekDraft.day = twoDays
+        weekDraft.title = "Send the merch files"
+        weekDraft.slotMinutes = 15 * 60
+        let weekDue = weekDraft.dueDate()
+        check(weekDue != nil && Sample.dayFormatter.string(from: weekDue!) == Sample.dayFormatter.string(from: twoDays),
+              "a task made for a day this week keeps that day",
+              "the chosen day was lost: \(weekDue.map { Sample.dayFormatter.string(from: $0) } ?? "none")")
+        if let weekDue {
+            store.state?.tasks.insert(TaskItem(id: "week1", title: weekDraft.title, state: "todo", project_id: "p2",
+                                               notes: nil, minutes: nil, started_at: nil, ended_at: nil,
+                                               due_at: isoF.string(from: weekDue), capture: nil), at: 0)
+        }
+        let anyTime = AddTaskDraft()
+        anyTime.day = Calendar.current.startOfDay(for: store.now)
+        anyTime.title = "Call the print shop"
+        let anyDue = anyTime.dueDate()
+        let anyLabel = TaskItem(id: "any1", title: anyTime.title, state: "todo", project_id: nil, notes: nil,
+                                minutes: nil, started_at: nil, ended_at: nil,
+                                due_at: anyDue.map { isoF.string(from: $0) }, capture: nil)
+        check(taskTimeLabel(anyLabel) == "any time", "a task with no time shows as any time, not 23:59",
+              "the no-time task shows \(taskTimeLabel(anyLabel))")
+        store.state?.tasks.insert(anyLabel, at: 0)
+
         // Screens: the plus on both tabs, the sheet with the free gaps, and the
         // list holding the new task.
         shoot(RootView(initialSection: .today).environmentObject(store),
@@ -144,6 +174,10 @@ enum AddTaskSelfTest {
 
         shoot(RootView(initialSection: .tasks, tasksPhase: "all").environmentObject(store),
               to: url.appendingPathComponent("add-voice-task-in-list.png"))
+
+        // Week, with the task he made from Today sitting on its day.
+        shoot(RootView(initialSection: .week).environmentObject(store),
+              to: url.appendingPathComponent("week-with-new-task.png"))
 
         // The same screen with related work on the task: no line, no accusation.
         FocusChecker.shared.applyForCapture(related, task: running)

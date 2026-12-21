@@ -49,9 +49,15 @@ final class AddTaskDraft: ObservableObject {
         }
     }
 
+    /// A task always keeps the day he chose. With no time it is stored at the end
+    /// of that day and shown as "any time", so it still appears in Week on that
+    /// day instead of disappearing.
     func dueDate() -> Date? {
-        guard let minutes = slotMinutes else { return nil }
-        return calendar.date(byAdding: .minute, value: minutes, to: calendar.startOfDay(for: day))
+        let start = calendar.startOfDay(for: day)
+        if let minutes = slotMinutes {
+            return calendar.date(byAdding: .minute, value: minutes, to: start)
+        }
+        return calendar.date(byAdding: .minute, value: 23 * 60 + 59, to: start)
     }
 }
 
