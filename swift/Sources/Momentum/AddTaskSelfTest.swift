@@ -175,9 +175,11 @@ enum AddTaskSelfTest {
         shoot(RootView(initialSection: .tasks, tasksPhase: "all").environmentObject(store),
               to: url.appendingPathComponent("add-voice-task-in-list.png"))
 
-        // Week, with the task he made from Today sitting on its day.
+        // Week, tall enough to show the whole week, with the task he made from
+        // Today sitting on its day.
         shoot(RootView(initialSection: .week).environmentObject(store),
-              to: url.appendingPathComponent("week-with-new-task.png"))
+              to: url.appendingPathComponent("week-with-new-task.png"),
+              size: NSSize(width: 1280, height: 1500))
 
         // The same screen with related work on the task: no line, no accusation.
         FocusChecker.shared.applyForCapture(related, task: running)
@@ -192,8 +194,7 @@ enum AddTaskSelfTest {
         RunLoop.main.run(until: Date().addingTimeInterval(seconds))
     }
 
-    private static func shoot<V: View>(_ view: V, to url: URL) {
-        let size = NSSize(width: 1280, height: 800)
+    private static func shoot<V: View>(_ view: V, to url: URL, size: NSSize = NSSize(width: 1280, height: 800)) {
         let hosting = NSHostingView(rootView: view.frame(width: size.width, height: size.height)
             .environment(\.colorScheme, .light))
         hosting.frame = NSRect(origin: .zero, size: size)
