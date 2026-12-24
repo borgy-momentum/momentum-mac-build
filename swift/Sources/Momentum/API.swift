@@ -133,6 +133,28 @@ final class API {
         return try JSONDecoder().decode(Response.self, from: data).task
     }
 
+    /// What "Fix my day" would do, computed by the server without writing anything.
+    func planFix() async throws -> FixPlan {
+        let data = try await request("/api/day/fix", method: "POST", body: [:])
+        return try JSONDecoder().decode(FixPlan.self, from: data)
+    }
+
+    /// Committing exactly the moves he was shown. Returns how many landed.
+    func applyFix(moves: [FixMove]) async throws -> Int {
+        let payload: [[String: Any]] = moves.map { m in
+            var d: [String: Any] = ["title": m.title, "day": m.day,
+                                    "start_time": m.start_time, "end_time": m.end_time,
+                                    "minutes": m.minutes ?? 0]
+            if let id = m.task_id { d["task_id"] = id }
+            if let pid = m.project_id { d["project_id"] = pid }
+            return d
+        }
+        let data = try await request("/api/day/fix", method: "POST", body: ["apply": true, "moves": payload])
+        struct Response: Decodable { let applied: Int?; let refused: [String]? }
+        let res = try JSONDecoder().decode(Response.self, from: data)
+        return res.applied ?? 0
+    }
+
     /// The category is a real project of his, or nothing at all. The server
     /// refuses an id that is not his, so a task cannot drift into a fake category.
     func setProject(_ id: String, _ projectId: String?) async throws {

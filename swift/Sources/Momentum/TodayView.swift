@@ -5,9 +5,38 @@ struct TodayView: View {
     @Environment(\.colorScheme) private var scheme
     /// Observed, so the capture pill flips the moment the permission does.
     @StateObject private var capture = CaptureAgent.shared
+    /// The fix-my-day preview, when it is open. Nothing is written until he
+    /// presses the button in the sheet.
+    @State private var fixBox: FixPlanBox?
+    @State private var fixing = false
 
     private var doing: [TaskItem] { (store.state?.tasks ?? []).filter { $0.state == "doing" } }
     private var doneToday: [LogEntry] { Array((store.state?.log ?? []).prefix(4)) }
+
+    /// Ask the server what it would do, without writing anything.
+    private func loadFixPlan() async {
+        guard !fixing else { return }
+        fixing = true
+        defer { fixing = false }
+        do {
+            let plan = try await API.shared.planFix()
+            fixBox = FixPlanBox(plan: plan)
+        } catch {
+            store.error = error.localizedDescription
+        }
+    }
+
+    /// Commit exactly the moves he was shown, then reload so the day shows them.
+    private func commitFix(_ plan: FixPlan) async {
+        guard !plan.moves.isEmpty else { fixBox = nil; return }
+        do {
+            _ = try await API.shared.applyFix(moves: plan.moves)
+            fixBox = nil
+            await store.refresh()
+        } catch {
+            store.error = error.localizedDescription
+        }
+    }
 
     private var today: String { store.state?.stats.today ?? "" }
 
@@ -54,6 +83,29 @@ struct TodayView: View {
                  xp: user?.xp ?? 0,
                  level: user?.level ?? 1,
                  progress: user.map { u in u.xp_for_next > 0 ? Double(u.xp_into_level) / Double(u.xp_for_next) : 0 } ?? 0)
+
+        Button {
+            Task { await loadFixPlan() }
+        } label: {
+            HStack(spacing: 8) {
+                if fixing { ProgressView().controlSize(.small) }
+                Text(fixing ? "Working out the day" : "Fix my day")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.text(scheme))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 13)
+            .background(RoundedRectangle(cornerRadius: Theme.rMD).fill(Theme.accentSoft(scheme)))
+        }
+        .buttonStyle(.plain)
+        .disabled(fixing)
+        .sheet(item: $fixBox) { box in
+            FixDaySheet(plan: box.plan,
+                        projects: store.state?.projects ?? [],
+                        onCancel: { fixBox = nil },
+                        onApply: { Task { await commitFix(box.plan) } })
+                .environment(\.colorScheme, scheme)
+        }
 
         ForEach(doing) { task in
             NowCard(title: task.title,

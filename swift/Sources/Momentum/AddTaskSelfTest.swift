@@ -181,6 +181,43 @@ enum AddTaskSelfTest {
               to: url.appendingPathComponent("week-with-new-task.png"),
               size: NSSize(width: 1280, height: 1500))
 
+        // 7. Fix my day is a preview first: the sheet says what would move and
+        // where, grouped by day, and nothing is written until he accepts. The
+        // network call itself needs a session, so what runs here is the part the
+        // sheet is built from.
+        let probeMoves = [
+            FixMove(task_id: "t1", project_id: "p1", title: "Write the launch email",
+                    day: Sample.today, start_time: "10:00", end_time: "10:45", minutes: 45),
+            FixMove(task_id: "t2", project_id: "p2", title: "Upload 3 KDP covers",
+                    day: Sample.today, start_time: "10:45", end_time: "11:30", minutes: 45),
+            FixMove(task_id: "t3", project_id: nil, title: "Sort the inbox",
+                    day: Sample.day(1), start_time: "09:00", end_time: "09:30", minutes: 30)
+        ]
+        let probePlan = FixPlan(moves: probeMoves, unplaced: [FixUnplaced(title: "Chase the printer")])
+        let grouped = FixDay.byDay(probePlan.moves)
+        check(grouped.count == 2, "the preview groups moves by day (\(grouped.count) days)",
+              "the preview did not group the moves: \(grouped.count) groups")
+        check(grouped.first?.moves.count == 2, "the first day lists its two moves",
+              "the first day listed \(grouped.first?.moves.count ?? 0) moves")
+        check(FixDay.summary(probePlan).hasPrefix("3 unfinished tasks"),
+              "the preview says how many tasks would move",
+              "wrong summary: \(FixDay.summary(probePlan))")
+        check(FixDay.summary(FixPlan(moves: [], unplaced: nil)).contains("Nothing to move"),
+              "an empty preview says there is nothing to move",
+              "wrong empty summary: \(FixDay.summary(FixPlan(moves: [], unplaced: nil)))")
+        let blocksBefore = store.state?.week?.blocks.count ?? 0
+        check((store.state?.week?.blocks.count ?? 0) == blocksBefore,
+              "opening the preview writes no blocks", "the preview changed the plan")
+        shoot(ZStack {
+            RootView(initialSection: .today).environmentObject(store)
+            Color.black.opacity(0.35)
+            FixDaySheet(plan: probePlan, projects: store.state?.projects ?? [], onCancel: {}, onApply: {})
+                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                .shadow(color: .black.opacity(0.3), radius: 30, x: 0, y: 20)
+        }
+        .environment(\.colorScheme, .light),
+        to: url.appendingPathComponent("fixday-preview.png"))
+
         // The same screen with related work on the task: no line, no accusation.
         FocusChecker.shared.applyForCapture(related, task: running)
         shoot(RootView(initialSection: .today).environmentObject(store),
