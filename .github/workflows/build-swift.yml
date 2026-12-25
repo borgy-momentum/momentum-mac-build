@@ -4,6 +4,9 @@ on:
   push:
     branches: [ main ]
   workflow_dispatch:
+  # Probe the macOS runner pool every two hours without adding commits.
+  schedule:
+    - cron: '0 */2 * * *'
 
 permissions:
   contents: write
