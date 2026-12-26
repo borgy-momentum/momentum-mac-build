@@ -13,7 +13,14 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    # The hosted macOS pools are handed out separately per label, so ask three of
+    # them at once and let whichever has capacity build. All are free for a public
+    # repository, and fail-fast is off so one empty pool cannot cancel the others.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-13, macos-14, macos-15]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
@@ -150,6 +157,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Momentum-native
+          name: Momentum-native-${{ matrix.os }}
           path: dist/**
           if-no-files-found: warn
