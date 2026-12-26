@@ -13,15 +13,17 @@ permissions:
 
 jobs:
   build:
-    # The hosted macOS pools are handed out separately per label, so ask four of
-    # them at once and let whichever has capacity build. All are free for a public
-    # repository, and fail-fast is off so one empty pool cannot cancel the others.
-    # Context: GitHub's macOS pool has been failing to hand out any runner and
-    # cancelling the job at 15 minutes (actions/runner#4833), across labels.
+    # The hosted macOS pools are handed out separately per label, so ask every
+    # live one at once and let whichever has capacity build. All are free for a
+    # public repository, and fail-fast is off so one empty pool cannot cancel the
+    # others. macos-13 and macos-14 are retired labels (macos-13 queues forever,
+    # macos-14 answers "configuration not supported"), so they are not asked.
+    # Context: GitHub's live macOS pools answer "not acquired by Runner of type
+    # hosted" and cancel at 15 minutes (actions/runner#4833).
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-13, macos-14, macos-15, macos-26]
+        os: [macos-15, macos-15-intel, macos-26]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
