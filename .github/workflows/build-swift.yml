@@ -162,3 +162,11 @@ jobs:
           name: Momentum-native-${{ matrix.os }}
           path: dist/**
           if-no-files-found: warn
+
+
+  # Tells apart "the whole hosted fleet is withheld from this account" from
+  # "only the macOS pool is out of capacity". Cheap and free on a public repo.
+  fleet-probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: 'echo hosted ubuntu runner acquired; uname -a'
