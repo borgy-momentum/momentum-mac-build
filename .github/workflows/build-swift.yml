@@ -41,7 +41,9 @@ jobs:
 
       - name: Build the SwiftUI app (universal)
         working-directory: swift
-        run: swift build -c release --arch arm64 --arch x86_64 2>&1 | tail -40
+        run: |
+          set -o pipefail
+          swift build -c release --arch arm64 --arch x86_64 2>&1 | tail -60
 
       - name: Assemble Momentum.app
         run: |

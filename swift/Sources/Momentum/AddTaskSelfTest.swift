@@ -205,8 +205,8 @@ enum AddTaskSelfTest {
         check(FixDay.summary(FixPlan(moves: [], unplaced: nil)).contains("Nothing to move"),
               "an empty preview says there is nothing to move",
               "wrong empty summary: \(FixDay.summary(FixPlan(moves: [], unplaced: nil)))")
-        let blocksBefore = store.state?.week?.blocks.count ?? 0
-        check((store.state?.week?.blocks.count ?? 0) == blocksBefore,
+        let blocksBefore = store.state?.week?.blocks?.count ?? 0
+        check((store.state?.week?.blocks?.count ?? 0) == blocksBefore,
               "opening the preview writes no blocks", "the preview changed the plan")
         shoot(ZStack {
             RootView(initialSection: .today).environmentObject(store)
