@@ -168,8 +168,8 @@ final class Store: ObservableObject {
     /// Adds a task and puts it straight at the top of the list, so it is visible
     /// the moment the sheet closes.
     @discardableResult
-    func createTask(title: String, projectID: String?, dueAt: Date?) async throws -> TaskItem {
-        let task = try await API.shared.createTask(title: title, projectId: projectID, dueAt: dueAt)
+    func createTask(title: String, projectID: String?, dueAt: Date?, estimateMinutes: Int? = nil) async throws -> TaskItem {
+        let task = try await API.shared.createTask(title: title, projectId: projectID, dueAt: dueAt, estimateMinutes: estimateMinutes)
         if var state = state {
             state.tasks.insert(task, at: 0)
             self.state = state

@@ -10,6 +10,9 @@ struct FixMove: Codable, Identifiable, Hashable {
     var start_time: String
     var end_time: String
     var minutes: Int?
+    /// history, project or estimate: where the length of this row came from.
+    var duration_source: String?
+    var duration_samples: Int?
 
     var id: String { "\(task_id ?? title)-\(day)-\(start_time)" }
 }
@@ -105,6 +108,9 @@ struct FixDaySheet: View {
                                         Chip(text: "\(move.start_time)–\(move.end_time)", tone: .time)
                                         if let minutes = move.minutes {
                                             Chip(text: "\(minutes) min")
+                                        }
+                                        if let label = Learn.sourceLabel(move.duration_source, samples: move.duration_samples) {
+                                            Chip(text: label)
                                         }
                                         if let p = project(move.project_id) {
                                             Chip(text: "\(p.emoji) \(p.name)")

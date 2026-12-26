@@ -120,9 +120,10 @@ final class API {
     }
 
     /// Adding a task from the app itself, the same record the web writes.
-    func createTask(title: String, projectId: String?, dueAt: Date?) async throws -> TaskItem {
+    func createTask(title: String, projectId: String?, dueAt: Date?, estimateMinutes: Int? = nil) async throws -> TaskItem {
         var b: [String: Any] = ["title": title]
         if let projectId { b["project_id"] = projectId }
+        if let estimateMinutes { b["estimate_minutes"] = estimateMinutes }
         if let dueAt {
             let f = ISO8601DateFormatter()
             f.formatOptions = [.withInternetDateTime]

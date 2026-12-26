@@ -25,6 +25,10 @@ struct TaskItem: Codable, Identifiable {
     var ended_at: String?
     var due_at: String?
     var capture: Int?
+    /// What his own history says this task takes, when the server has an answer.
+    var learned_minutes: Int?
+    var learned_source: String?
+    var learned_samples: Int?
 }
 
 struct Project: Codable, Identifiable {
@@ -90,6 +94,8 @@ struct AppState: Codable {
     var now_day: String? = nil
     var now_minutes: Int? = nil
     var timezone: String? = nil
+    /// His own timings, keyed by title and by category. Offered, never applied.
+    var learned: Learned? = nil
 }
 
 struct Celebration: Codable {

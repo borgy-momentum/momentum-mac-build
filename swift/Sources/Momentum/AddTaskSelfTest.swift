@@ -218,6 +218,50 @@ enum AddTaskSelfTest {
         .environment(\.colorScheme, .light),
         to: url.appendingPathComponent("fixday-preview.png"))
 
+        // 8. Learned durations: his own time is offered on the add sheet and shown
+        // on every fix-my-day row, and nothing is applied behind his back.
+        let learnedSample = Learned(
+            by_title: ["write the launch email": LearnedEntry(minutes: 40, samples: 4)],
+            by_project: ["proj-kdp": LearnedEntry(minutes: 55, samples: 3)])
+        let own = Learn.estimate(title: "  Write the launch email ", projectID: "proj-kdp", learned: learnedSample)
+        check(own?.minutes == 40 && own?.source == "history" && own?.samples == 4,
+              "his own time on this exact task is offered first: \(own.map { "\($0.minutes) min, \($0.samples) finishes" } ?? "nothing")",
+              "wrong learned estimate for a known title: \(String(describing: own))")
+        check(own?.sentence == "Your own time: 40 min on this task (4 finishes).",
+              "the sheet says it in his words: \(own?.sentence ?? "nothing")",
+              "wrong sentence: \(own?.sentence ?? "nothing")")
+        let categoryOnly = Learn.estimate(title: "Something never done", projectID: "proj-kdp", learned: learnedSample)
+        check(categoryOnly?.minutes == 55 && categoryOnly?.source == "project",
+              "a category average stands in when the task is new",
+              "the category average was not offered: \(String(describing: categoryOnly))")
+        let noHistory = Learn.estimate(title: "Never done before", projectID: nil, learned: learnedSample)
+        check(noHistory == nil, "no history means nothing is offered, not a made-up number",
+              "a number was invented with no history: \(String(describing: noHistory))")
+        check(Learn.clamp(300) == 120 && Learn.clamp(5) == 15, "an absurd history is kept sane",
+              "clamping did not hold: \(Learn.clamp(300)), \(Learn.clamp(5))")
+        check(Learn.sourceLabel("history", samples: 4) == "your own time · 4 finishes",
+              "a plan row says the length is his own time",
+              "wrong history label: \(Learn.sourceLabel("history", samples: 4) ?? "nil")")
+        check(Learn.sourceLabel("project", samples: 3) == "this category · 3 finishes",
+              "a plan row says the length is the category average",
+              "wrong project label: \(Learn.sourceLabel("project", samples: 3) ?? "nil")")
+        check(Learn.sourceLabel("estimate", samples: 0) == "estimate",
+              "a plan row admits when the length is only an estimate",
+              "wrong estimate label: \(Learn.sourceLabel("estimate", samples: 0) ?? "nil")")
+
+        // The same add sheet with that history in the state: the row he would see.
+        if var withHistory = store.state {
+            withHistory.learned = learnedSample
+            store.state = withHistory
+        }
+        store.pendingTaskTitle = "Write the launch email"
+        shoot(AddTaskView(initialDay: Calendar.current.startOfDay(for: store.now))
+                .environmentObject(store)
+                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                .shadow(color: .black.opacity(0.18), radius: 30, y: 18),
+              to: url.appendingPathComponent("add-sheet-learned.png"),
+              size: NSSize(width: 660, height: 860))
+
         // The same screen with related work on the task: no line, no accusation.
         FocusChecker.shared.applyForCapture(related, task: running)
         shoot(RootView(initialSection: .today).environmentObject(store),

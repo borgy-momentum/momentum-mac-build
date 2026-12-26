@@ -25,10 +25,19 @@ final class AddTaskDraft: ObservableObject {
     @Published var projectID: String?
     @Published var day: Date = Calendar.current.startOfDay(for: Date())
     @Published var slotMinutes: Int?
+    /// The length he picks for this task, sent as estimate_minutes. nil leaves the
+    /// server's own default alone.
+    @Published var estimateMinutes: Int?
 
     private var calendar: Calendar { Calendar.current }
 
     var dayKey: String { Sample.dayFormatter.string(from: day) }
+
+    /// His own timing for what he has typed so far: the exact task first, then
+    /// the category. Offered under the length chips, never applied on its own.
+    func learnedEstimate(store: Store) -> LearnEstimate? {
+        Learn.estimate(title: title, projectID: projectID, learned: store.state?.learned)
+    }
 
     func slots(store: Store) -> [FreeSlot] {
         DayPlan.freeSlots(blocks: store.state?.week?.blocks ?? [], day: dayKey,
@@ -182,6 +191,31 @@ struct AddTaskView: View {
             .frame(maxHeight: 150)
             .padding(.top, 6)
 
+            Text("How long").font(.system(size: 12.5, weight: .bold)).foregroundStyle(Theme.muted(scheme)).padding(.top, 14)
+            WrapHStack(spacing: 8) {
+                ForEach(Self.lengths, id: \.self) { m in lengthChip(m) }
+            }
+            .padding(.top, 8)
+
+            if let est = draft.learnedEstimate(store: store) {
+                HStack(spacing: 10) {
+                    Text(est.sentence)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(Theme.muted(scheme))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Button {
+                        draft.estimateMinutes = est.minutes
+                    } label: {
+                        Text("Use \(est.minutes) min")
+                            .font(.system(size: 12.5, weight: .bold))
+                            .lineLimit(1).fixedSize()
+                    }
+                    .buttonStyle(SoftBtn(small: true))
+                }
+                .padding(.top, 8)
+            }
+
             HStack(spacing: 10) {
                 Spacer(minLength: 0)
                 Button("Cancel") { dismiss() }.buttonStyle(GhostBtn(small: true))
@@ -226,6 +260,23 @@ struct AddTaskView: View {
         .buttonStyle(.plain)
     }
 
+    private static let lengths = [15, 30, 45, 60, 90]
+
+    private func lengthChip(_ minutes: Int) -> some View {
+        let on = draft.estimateMinutes == minutes
+        return Button {
+            draft.estimateMinutes = on ? nil : minutes
+        } label: {
+            Text("\(minutes) min")
+                .font(.system(size: 12.5, weight: .bold)).lineLimit(1).fixedSize()
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(on ? Theme.accent(scheme) : Theme.card(scheme))
+                .foregroundStyle(on ? .white : Theme.text2(scheme))
+                .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
     private func slotChip(_ minutes: Int?, _ label: String) -> some View {
         let on = draft.slotMinutes == minutes
         return Button {
@@ -252,7 +303,8 @@ struct AddTaskView: View {
         busy = true
         errorText = nil
         do {
-            try await store.createTask(title: clean, projectID: draft.projectID, dueAt: draft.dueDate())
+            try await store.createTask(title: clean, projectID: draft.projectID, dueAt: draft.dueDate(),
+                                       estimateMinutes: draft.estimateMinutes)
             dismiss()
         } catch {
             errorText = error.localizedDescription
